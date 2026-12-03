@@ -204,7 +204,7 @@ def main(argv: list[str] | None = None) -> None:
     pv = sub.add_parser("preview", help="render a few low-quality frames with labels drawn on")
     pv.add_argument("spec")
     pv.add_argument("--frames", type=int, default=2)
-    pv.add_argument("--out", help="preview folder (default: next to the dataset)")
+    pv.add_argument("--out", help="preview folder (default: previews/<name> next to the spec)")
     pv.set_defaults(func=cmd_preview)
 
     m = sub.add_parser("mcp", help="run the MCP server (stdio) for AI assistants")
