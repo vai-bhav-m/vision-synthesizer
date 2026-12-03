@@ -1,0 +1,48 @@
+# Quickstart: bin picking with built-in shapes, no downloads needed.
+# Run:  synth generate examples/bin_picking.yaml
+# Paths are relative to this file.
+name: bin_picking_demo
+seed: 7
+num_frames: 4
+output_dir: ../output/bin_picking_demo
+
+objects:
+  - name: ring
+    category: ring
+    source: {primitive: torus}
+    count: [2, 4]
+    size: [0.06, 0.1]        # longest side, metres
+    material: random
+  - name: peg
+    category: peg
+    source: {primitive: cylinder}
+    count: [1, 3]
+    size: [0.05, 0.08]
+    material: random
+
+distractors:
+  count: [4, 10]
+  size: [0.03, 0.12]
+
+workspace:
+  type: bin
+  bin: {inner_size: [0.4, 0.3], wall_height: 0.12}
+
+physics:
+  mode: drop
+
+cameras:
+  - name: overhead
+    type: fixed
+    position: [0.0, -0.35, 0.8]
+    look_at: [0.0, 0.0, 0.0]
+    fov_deg: [45, 55]
+  - name: wrist
+    type: wrist
+    distance: [0.2, 0.45]
+    approach_cone_deg: 35
+
+render:
+  resolution: [640, 480]
+  samples: 32
+  device: auto              # GPU if available, else CPU

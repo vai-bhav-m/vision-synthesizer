@@ -1,0 +1,69 @@
+# Template: your own part on a table, seen by a calibrated fixed camera and a wrist camera.
+# Copy this file, replace the placeholder paths, then:
+#   synth validate examples/custom_mesh.yaml
+#   synth generate examples/custom_mesh.yaml
+# Relative paths are resolved against the folder this file is in.
+name: bracket_table
+seed: 0
+num_frames: 200
+output_dir: ../output/bracket_table
+
+objects:
+  - name: bracket
+    category: bracket                # class label in COCO / YOLO
+    source:
+      file: assets/bracket.stl       # placeholder: your mesh (.glb .gltf .obj .stl .ply .off)
+      unit_scale: 0.001              # file is in millimetres -> metres
+      up_axis: z                     # CAD exports are usually Z up (default for STL/PLY/OFF)
+    count: [1, 4]
+    # size: [0.08, 0.08]             # omit to keep the real CAD size; set to rescale (longest side, metres)
+    material: random                 # STL has no materials; use 'keep' for textured glTF/OBJ
+
+distractors:
+  count: [3, 8]
+  size: [0.03, 0.12]
+  # asset_dir: assets/clutter       # optional: folder of extra clutter meshes (used alongside primitives)
+  # asset_unit_scale: 1.0
+  # asset_up_axis: y
+
+workspace:
+  type: table
+  spawn_area: [0.5, 0.35]            # x, y metres around the origin where objects are dropped
+  surface:
+    # texture_dir: textures/tables  # optional: images for the table top (e.g. Poly Haven CC0 textures)
+    tile_size: [0.3, 1.5]
+
+physics:
+  mode: drop                         # MuJoCo; falls back to 'place' if MuJoCo is not installed
+  drop_height: [0.05, 0.25]
+
+environment:
+  # hdri_dir: hdris                  # optional: .hdr/.exr environment maps (e.g. Poly Haven CC0 HDRIs)
+  strength: [0.3, 1.2]
+
+cameras:
+  # Match a real camera: intrinsics from its calibration, at its native resolution.
+  - name: cell_cam
+    type: fixed
+    resolution: [1280, 720]
+    intrinsics: {fx: 910.0, fy: 910.0, cx: 640.0, cy: 360.0}
+    position: [0.0, -0.5, 0.7]       # metres, world frame (Z up, table top at z = 0)
+    look_at: [0.0, 0.0, 0.0]
+    position_jitter: 0.02            # mounting tolerance, metres per axis
+    roll_jitter_deg: 2.0
+  - name: wrist
+    type: wrist
+    resolution: [640, 480]
+    fov_deg: [60, 70]
+    distance: [0.15, 0.4]
+    approach_cone_deg: 30
+
+render:
+  resolution: [640, 480]             # default for cameras without their own resolution
+  samples: 64
+  device: auto                       # GPU if available, else CPU
+
+output:
+  formats: [coco, yolo]
+  min_visible_pixels: 100
+  min_visible_objects: 1

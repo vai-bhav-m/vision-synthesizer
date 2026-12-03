@@ -1,0 +1,457 @@
+"""Blender render worker. Runs *inside* Blender (or with the bpy module).
+
+Usage (started by the host, not by hand):
+    blender --background --factory-startup --python worker.py -- job.json
+    python worker.py -- job.json            # with `pip install bpy`
+
+It only uses the standard library, numpy (bundled with Blender) and bpy, and it
+makes no random choices: every pose, colour and light comes from the layout
+files written by the host.
+
+For each camera it renders two passes:
+  1. a one-sample "ID pass" in which every object emits (instance_id, depth),
+     saved as float EXR, giving exact instance masks and depth with no
+     anti-aliasing and no compositor dependency;
+  2. the normal path-traced RGB image.
+"""
+
+import json
+import math
+import sys
+import time
+import traceback
+from pathlib import Path
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+GPU_BACKENDS = ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL")
+GROUND_SIZE = 20.0
+ID_PROP = "synth_id"
+CV_TO_BLENDER = Matrix.Diagonal((1.0, -1.0, -1.0, 1.0))
+
+
+def emit(**event):
+    print("SYNTH_EVENT " + json.dumps(event), flush=True)
+
+
+# ------------------------------------------------------------------ devices
+def _cycles_prefs():
+    return bpy.context.preferences.addons["cycles"].preferences
+
+
+def _refresh(prefs):
+    if hasattr(prefs, "refresh_devices"):
+        prefs.refresh_devices()
+    else:
+        prefs.get_devices()
+
+
+def list_devices():
+    prefs = _cycles_prefs()
+    gpus = {}
+    for backend in GPU_BACKENDS:
+        try:
+            prefs.compute_device_type = backend
+        except TypeError:  # backend not compiled into this Blender
+            continue
+        _refresh(prefs)
+        names = [d.name for d in prefs.devices if d.type == backend]
+        if names:
+            gpus[backend] = names
+    cpu = [d.name for d in prefs.devices if d.type == "CPU"]
+    return {"gpu": gpus, "cpu": cpu[:1]}
+
+
+def configure_device(scene, mode, preferred):
+    scene.cycles.device = "CPU"
+    if mode == "cpu":
+        return {"device": "CPU"}
+    prefs = _cycles_prefs()
+    for backend in GPU_BACKENDS if preferred == "auto" else (preferred,):
+        try:
+            prefs.compute_device_type = backend
+        except TypeError:
+            continue
+        _refresh(prefs)
+        gpus = [d for d in prefs.devices if d.type == backend]
+        if gpus:
+            for d in prefs.devices:
+                d.use = d.type == backend
+            scene.cycles.device = "GPU"
+            return {"device": "GPU", "backend": backend, "names": [d.name for d in gpus]}
+    if mode == "gpu":
+        raise RuntimeError("render.device is 'gpu' but Blender found no usable GPU")
+    return {"device": "CPU"}
+
+
+# ---------------------------------------------------------------- materials
+def _principled(mat):
+    for node in mat.node_tree.nodes:
+        if node.type == "BSDF_PRINCIPLED":
+            return node
+    raise RuntimeError(f"material {mat.name} has no Principled BSDF")
+
+
+def new_material(name, color=(0.6, 0.6, 0.6)):
+    mat = bpy.data.materials.new(name)
+    if not mat.node_tree:  # Blender < 5 creates materials without nodes
+        mat.use_nodes = True
+    _principled(mat).inputs["Base Color"].default_value = (*color, 1.0)
+    return mat
+
+
+def set_principled(mat, color, roughness, metallic):
+    bsdf = _principled(mat)
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+
+
+def make_id_material():
+    """Emits (instance_id, view depth, 0): read back from a float EXR."""
+    mat = bpy.data.materials.new("synth_id_pass")
+    if not mat.node_tree:
+        mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    nodes.clear()
+    attr = nodes.new("ShaderNodeAttribute")
+    attr.attribute_type = "OBJECT"
+    attr.attribute_name = ID_PROP
+    fac = next(o for o in attr.outputs if o.name in ("Fac", "Factor"))
+    cam = nodes.new("ShaderNodeCameraData")
+    combine = nodes.new("ShaderNodeCombineXYZ")
+    emission = nodes.new("ShaderNodeEmission")
+    emission.inputs["Strength"].default_value = 1.0
+    out = nodes.new("ShaderNodeOutputMaterial")
+    links.new(fac, combine.inputs[0])
+    links.new(cam.outputs["View Z Depth"], combine.inputs[1])
+    links.new(combine.outputs[0], emission.inputs["Color"])
+    links.new(emission.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+# ------------------------------------------------------------------- assets
+def import_template(name, path):
+    """Import a canonical glTF as one hidden mesh object at the origin."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in new if o.type == "MESH"]
+    if not meshes:
+        raise RuntimeError(f"asset {name}: no meshes in {path}")
+    bpy.context.view_layer.update()
+    for o in meshes:  # bake each node's world transform into its own mesh
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.data = o.data.copy()
+        o.data.transform(mw)
+        o.matrix_world = Matrix.Identity(4)
+    if len(meshes) > 1:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in meshes:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = meshes[0]
+        bpy.ops.object.join()
+    obj = meshes[0]
+    for o in new:
+        if o is not obj and o.name in bpy.data.objects:
+            bpy.data.objects.remove(o)
+    obj.name = f"template_{name}"
+    if not obj.data.materials:
+        obj.data.materials.append(new_material(f"default_{name}"))
+    for c in list(obj.users_collection):
+        c.objects.unlink(obj)
+    obj.use_fake_user = True
+    return obj
+
+
+class Pool:
+    """Reusable object instances per asset, created on demand."""
+
+    def __init__(self, scene, templates):
+        self.scene = scene
+        self.templates = templates
+        self.objects = {name: [] for name in templates}
+        self.materials = {}
+
+    def get(self, asset, k):
+        objs = self.objects[asset]
+        while len(objs) <= k:
+            obj = self.templates[asset].copy()
+            obj.name = f"{asset}_{len(objs)}"
+            self.scene.collection.objects.link(obj)
+            objs.append(obj)
+        return objs[k]
+
+    def own_material(self, obj):
+        if obj.name not in self.materials:
+            self.materials[obj.name] = new_material(f"mat_{obj.name}")
+        return self.materials[obj.name]
+
+    def hide_all(self):
+        for objs in self.objects.values():
+            for o in objs:
+                o.hide_render = True
+
+
+# -------------------------------------------------------------------- scene
+class SceneRig:
+    def __init__(self, scene, templates):
+        self.scene = scene
+        self.pool = Pool(scene, templates)
+        self.lights = []
+        self.images = {}
+        self._build_ground()
+        self._build_world()
+        cam_data = bpy.data.cameras.new("synth_camera")
+        cam_data.sensor_fit = "HORIZONTAL"
+        cam_data.sensor_width = 36.0
+        cam_data.clip_start = 0.005
+        cam_data.clip_end = 100.0
+        self.camera = bpy.data.objects.new("synth_camera", cam_data)
+        scene.collection.objects.link(self.camera)
+        scene.camera = self.camera
+
+    def _image(self, path):
+        if path not in self.images:
+            self.images[path] = bpy.data.images.load(path, check_existing=True)
+        return self.images[path]
+
+    def _build_ground(self):
+        bpy.ops.mesh.primitive_plane_add(size=GROUND_SIZE)
+        self.ground = bpy.context.active_object
+        self.ground.name = "synth_ground"
+        mat = new_material("synth_ground")
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        coords = nodes.new("ShaderNodeTexCoord")
+        self.ground_mapping = nodes.new("ShaderNodeMapping")
+        self.ground_tex = nodes.new("ShaderNodeTexImage")
+        links.new(coords.outputs["UV"], self.ground_mapping.inputs["Vector"])
+        links.new(self.ground_mapping.outputs["Vector"], self.ground_tex.inputs["Vector"])
+        self.ground.data.materials.append(mat)
+        self.ground_mat = mat
+
+    def _build_world(self):
+        world = bpy.data.worlds.new("synth_world")
+        if not world.node_tree:
+            world.use_nodes = True
+        self.scene.world = world
+        nodes, links = world.node_tree.nodes, world.node_tree.links
+        self.background = next(n for n in nodes if n.type == "BACKGROUND")
+        coords = nodes.new("ShaderNodeTexCoord")
+        self.env_mapping = nodes.new("ShaderNodeMapping")
+        self.env_tex = nodes.new("ShaderNodeTexEnvironment")
+        links.new(coords.outputs["Generated"], self.env_mapping.inputs["Vector"])
+        links.new(self.env_mapping.outputs["Vector"], self.env_tex.inputs["Vector"])
+        self.world = world
+
+    # per-frame -----------------------------------------------------------
+    def apply(self, layout):
+        self.pool.hide_all()
+        used = {}
+        for o in layout["objects"]:
+            k = used.get(o["asset"], 0)
+            used[o["asset"]] = k + 1
+            obj = self.pool.get(o["asset"], k)
+            obj.hide_render = False
+            obj.matrix_world = Matrix(o["pose"]) @ Matrix.Diagonal((*o["scale"], 1.0))
+            obj[ID_PROP] = float(o["instance_id"])
+            m = o["material"]
+            if m["mode"] == "random":
+                mat = self.pool.own_material(obj)
+                set_principled(mat, m["base_color"], m["roughness"], m["metallic"])
+                for slot in obj.material_slots:
+                    slot.link = "OBJECT"
+                    slot.material = mat
+            else:
+                for slot in obj.material_slots:
+                    slot.link = "DATA"
+        self._apply_surface(layout["surface"])
+        self._apply_environment(layout["environment"])
+        self._apply_lights(layout["lights"])
+
+    def _apply_surface(self, s):
+        mat = self.ground_mat
+        bsdf = _principled(mat)
+        links = mat.node_tree.links
+        for link in list(bsdf.inputs["Base Color"].links):
+            links.remove(link)
+        set_principled(mat, s["color"], s["roughness"], 0.0)
+        if s["texture"]:
+            self.ground_tex.image = self._image(s["texture"])
+            reps = GROUND_SIZE / s["tile_size"]
+            self.ground_mapping.inputs["Scale"].default_value = (reps, reps, 1.0)
+            links.new(self.ground_tex.outputs["Color"], bsdf.inputs["Base Color"])
+
+    def _apply_environment(self, e):
+        links = self.world.node_tree.links
+        for link in list(self.background.inputs["Color"].links):
+            links.remove(link)
+        self.background.inputs["Strength"].default_value = e["strength"]
+        if e["hdri"]:
+            self.env_tex.image = self._image(e["hdri"])
+            self.env_mapping.inputs["Rotation"].default_value = (0, 0, math.radians(e["rotation_deg"]))
+            links.new(self.env_tex.outputs["Color"], self.background.inputs["Color"])
+        else:
+            self.background.inputs["Color"].default_value = (*e["color"], 1.0)
+
+    def _apply_lights(self, lights):
+        while len(self.lights) < len(lights):
+            data = bpy.data.lights.new(f"synth_light_{len(self.lights)}", "AREA")
+            obj = bpy.data.objects.new(data.name, data)
+            obj.visible_camera = False  # light the scene, never appear in it
+            self.scene.collection.objects.link(obj)
+            self.lights.append(obj)
+        for i, obj in enumerate(self.lights):
+            obj.hide_render = i >= len(lights)
+            if i >= len(lights):
+                continue
+            spec = lights[i]
+            pos, target = Vector(spec["position"]), Vector(spec["target"])
+            rot = (target - pos).to_track_quat("-Z", "Y")
+            obj.matrix_world = Matrix.Translation(pos) @ rot.to_matrix().to_4x4()
+            obj.data.energy = spec["power_w"]
+            obj.data.size = spec["size"]
+            obj.data.color = spec["color"]
+
+    def set_camera(self, cam):
+        w, h = cam["resolution"]
+        K = cam["K"]
+        fx, cx, cy = K[0][0], K[0][2], K[1][2]
+        render = self.scene.render
+        render.resolution_x, render.resolution_y = w, h
+        data = self.camera.data
+        data.lens = fx * data.sensor_width / w
+        data.shift_x = (w / 2 - cx) / w
+        data.shift_y = (cy - h / 2) / w
+        self.camera.matrix_world = Matrix(cam["cam2world"]) @ CV_TO_BLENDER
+
+
+# ------------------------------------------------------------------ passes
+class Overrides:
+    """Temporarily set attributes; restored in the order they were set."""
+
+    def __init__(self, items):
+        self.items = items
+        self.saved = []
+
+    def __enter__(self):
+        # Read every original first: setting one (e.g. file_format) can change others.
+        self.saved = [(obj, attr, getattr(obj, attr)) for obj, attr, _ in self.items]
+        for obj, attr, value in self.items:
+            setattr(obj, attr, value)
+
+    def __exit__(self, *exc):
+        for obj, attr, value in self.saved:
+            setattr(obj, attr, value)
+
+
+def render_id_pass(scene, id_material, exr_path):
+    img = scene.render.image_settings
+    items = [
+        (img, "file_format", "OPEN_EXR"),
+        (img, "color_mode", "RGBA"),
+        (img, "color_depth", "32"),
+        (scene.cycles, "samples", 1),
+        (scene.cycles, "use_adaptive_sampling", False),
+        (scene.cycles, "use_denoising", False),
+        (scene.cycles, "max_bounces", 0),
+        (scene.cycles, "filter_width", 0.01),
+        (scene.render, "film_transparent", True),
+        (bpy.context.view_layer, "material_override", id_material),
+    ]
+    with Overrides(items):
+        scene.render.filepath = exr_path
+        bpy.ops.render.render(write_still=True)
+
+    image = bpy.data.images.load(exr_path, check_existing=False)
+    try:
+        image.colorspace_settings.name = "Non-Color"
+    except TypeError:
+        pass
+    w, h = image.size
+    px = np.empty(w * h * image.channels, dtype=np.float32)
+    image.pixels.foreach_get(px)
+    bpy.data.images.remove(image)
+    px = px.reshape(h, w, -1)[::-1]  # Blender stores rows bottom-up
+    hit = px[..., 3] > 0.5
+    ids = np.where(hit, np.rint(px[..., 0]), 0).clip(0, 65535).astype(np.uint16)
+    depth = np.where(hit, px[..., 1], 0.0).astype(np.float32)
+    return ids, depth
+
+
+def render_rgb(scene, path):
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+
+# --------------------------------------------------------------------- main
+def setup(render_cfg):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    device = configure_device(scene, render_cfg["device"], render_cfg["gpu_backend"])
+    scene.cycles.samples = render_cfg["samples"]
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.use_denoising = render_cfg["denoise"]
+    try:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    except TypeError:
+        pass
+    scene.render.resolution_percentage = 100
+    try:  # plain sRGB tone curve, closer to a real camera than Blender's AgX
+        scene.view_settings.view_transform = "Standard"
+    except TypeError:
+        pass
+    scene.render.use_file_extension = True
+    img = scene.render.image_settings
+    img.file_format, img.color_mode, img.color_depth = "PNG", "RGB", "8"
+    return scene, device
+
+
+def run_render(job):
+    scene, device = setup(job["render"])
+    emit(type="device", blender=bpy.app.version_string, **device)
+    templates = {name: import_template(name, path) for name, path in job["assets"].items()}
+    rig = SceneRig(scene, templates)
+    id_material = make_id_material()
+    exr_path = str(Path(job["workdir"]) / "_id_pass.exr")
+    total = sum(len(f["outputs"]) for f in job["frames"])
+    done = 0
+    for frame in job["frames"]:
+        layout = json.loads(Path(frame["layout"]).read_text())
+        rig.apply(layout)
+        for cam in layout["cameras"]:
+            out = frame["outputs"][cam["name"]]
+            t0 = time.time()
+            rig.set_camera(cam)
+            scene.cycles.seed = frame["index"]
+            ids, depth = render_id_pass(scene, id_material, exr_path)
+            render_rgb(scene, out["image"])
+            np.savez_compressed(out["raw"], ids=ids, depth=depth)
+            done += 1
+            emit(type="image_done", frame=frame["index"], camera=cam["name"],
+                 seconds=round(time.time() - t0, 2), done=done, total=total)
+    Path(exr_path).unlink(missing_ok=True)
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    job = json.loads(Path(argv[0]).read_text())
+    try:
+        if job["mode"] == "devices":
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            emit(type="devices", blender=bpy.app.version_string, **list_devices())
+        else:
+            run_render(job)
+    except Exception as e:
+        traceback.print_exc()
+        emit(type="error", message=str(e))
+        sys.stdout.flush()
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
