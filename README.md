@@ -199,4 +199,6 @@ Masks, COCO, YOLO and poses are all derived from these two files by the shared w
 
 ## License
 
-TBD. Note: the Blender backend uses Blender's Python API (`bpy`), which is GPL-licensed. This affects the license choice for the project, or at least for that backend.
+Apache License 2.0, see [LICENSE](LICENSE).
+
+Blender itself is GPL-licensed. Synthesizer talks to it through its Python API, and Apache-2.0 is compatible with GPL-3.0, which current Blender versions use. Images and datasets you render are yours, whatever Synthesizer's or Blender's licence. Meshes, textures and HDRIs you bring keep their own licences.
