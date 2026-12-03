@@ -1,4 +1,4 @@
-"""Command line: ``synth init | validate | preview | estimate | generate | finalize | image-to-3d | devices | schema | mcp``."""
+"""Command line: ``synth init | validate | preview | estimate | generate | finalize | image-to-3d | chat | ui | devices | schema | mcp``."""
 
 from __future__ import annotations
 
@@ -170,6 +170,43 @@ def cmd_image_to_3d(args) -> None:
         print("size unknown: pass --size METRES, or set `size` for this object in your spec")
 
 
+def _assistant(args):
+    """Workspace + provider for `synth chat` / `synth ui`."""
+    from .agent.providers import make_provider
+    from .agent.types import ProviderError
+    from .workspace import Workspace
+
+    ws = Workspace(Path(args.workspace).expanduser(), [Path(d).expanduser() for d in args.read_dir or []])
+    try:
+        provider = make_provider(args.provider, args.model, args.base_url)
+    except ProviderError as e:
+        sys.exit(f"error: {e}")
+    return ws, provider
+
+
+def cmd_chat(args) -> None:
+    import asyncio
+
+    from .agent.terminal import TerminalUI, chat
+
+    ws, provider = _assistant(args)
+    try:
+        asyncio.run(chat(provider, ws, TerminalUI(open_images=args.open_images), args.message))
+    except KeyboardInterrupt:
+        print()
+
+
+def cmd_ui(args) -> None:
+    from .agent.web import serve_ui
+
+    ws, provider = _assistant(args)
+    try:
+        serve_ui(provider, ws, host="127.0.0.1", port=args.port, open_browser=not args.no_browser,
+                 ready=lambda url: print(f"Synthesizer assistant at {url}  (Ctrl+C to stop)", flush=True))
+    except KeyboardInterrupt:
+        print()
+
+
 def cmd_mcp(args) -> None:
     from .mcp_server import serve
 
@@ -269,6 +306,29 @@ def main(argv: list[str] | None = None) -> None:
     it.add_argument("--url", help="server URL (default: $SYNTH_IMAGE_TO_3D_URL); token from $SYNTH_IMAGE_TO_3D_TOKEN")
     it.add_argument("--timeout", type=float, default=1800.0, help="seconds to wait for the job")
     it.set_defaults(func=cmd_image_to_3d)
+
+    def assistant_args(a) -> None:
+        a.add_argument("--provider", choices=["anthropic", "openai", "local"],
+                       help="LLM provider (default: anthropic if ANTHROPIC_API_KEY is set, else openai if "
+                            "OPENAI_API_KEY is set)")
+        a.add_argument("--model", help="model id (default for anthropic: claude-opus-5-5)")
+        a.add_argument("--base-url", help="OpenAI-compatible server for --provider local, "
+                                          "e.g. http://localhost:11434/v1 (Ollama)")
+        a.add_argument("--workspace", default=os.environ.get("SYNTH_WORKSPACE", "~/synth-workspace"),
+                       help="folder the assistant may write to (default: $SYNTH_WORKSPACE or ~/synth-workspace)")
+        a.add_argument("--read-dir", action="append", help="extra read-only folder for assets (repeatable)")
+
+    c = sub.add_parser("chat", help="chat with the built-in assistant in the terminal")
+    assistant_args(c)
+    c.add_argument("--open-images", action="store_true", help="open preview images in the system viewer")
+    c.add_argument("message", nargs="?", help="first message (optional)")
+    c.set_defaults(func=cmd_chat)
+
+    u = sub.add_parser("ui", help="chat with the built-in assistant in a local web page")
+    assistant_args(u)
+    u.add_argument("--port", type=int, default=0, help="port (default: a free one)")
+    u.add_argument("--no-browser", action="store_true", help="don't open the browser")
+    u.set_defaults(func=cmd_ui)
 
     m = sub.add_parser("mcp", help="run the MCP server (stdio) for AI assistants")
     m.add_argument("--workspace", default=os.environ.get("SYNTH_WORKSPACE", "~/synth-workspace"),

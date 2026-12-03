@@ -21,12 +21,15 @@ Living to-do list for Synthesizer. Tick items as they land; add new ideas under 
 - [ ] BOP: symmetries in models_info; faster amodal masks for dense meshes
 - [ ] Shared asset cache across previews and datasets (decomposition runs once per mesh, not per folder)
 
-## M3: built-in assistant (provider-neutral LLM layer)
+## M3: built-in assistant (provider-neutral LLM layer, branch `features/m3`)
 
-- [ ] `synth chat`: a small agent loop that uses the same tools as the MCP server
-- [ ] Provider adapters: Anthropic, OpenAI, and OpenAI-compatible local servers (Ollama, vLLM)
+- [x] `synth chat`: a small agent loop that uses the same tools as the MCP server, with an app-level approval prompt
+- [x] Provider adapters: Anthropic, OpenAI, and OpenAI-compatible local servers (Ollama, vLLM)
 - [ ] Vision self-check: the agent looks at preview overlays and fixes the spec (bad exposure, objects out of view)
-- [ ] Optional web UI on top of the same tools
+- [x] `synth ui`: local web page on top of the same agent
+- [ ] Try the assistant end to end with a real Anthropic key (so far tested with a scripted model only)
+- [ ] Streaming replies (text appears as it is written)
+- [ ] Resume a saved chat session
 
 ## M4: more simulators
 

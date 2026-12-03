@@ -106,6 +106,17 @@ async def _run_with_progress(ctx: Context | None, fn: Callable[[Callable[[dict],
     return fut.result()
 
 
+def stored_estimate(ws: Workspace, spec, num_frames: int | None = None) -> dict | None:
+    """Best stored timing for this spec content: a benchmark beats a preview."""
+    h = content_hash(spec)
+    for path in (ws.root / "previews" / f"{h}_benchmark" / "_timing.json",
+                 ws.root / "previews" / h / "_timing.json"):
+        if path.is_file():
+            timing = json.loads(path.read_text())
+            return estimate(spec, timing, asset_seconds(path.parent / "_assets"), num_frames)
+    return None
+
+
 def build_server(workspace: Workspace) -> MCPServer:
     ws = workspace
     jobs = JobManager(ws.root / "jobs")
@@ -295,13 +306,7 @@ def build_server(workspace: Workspace) -> MCPServer:
         return [json.dumps(summary, indent=1)] + [Image(data=to_png(img), format="png") for _, img in images]
 
     def known_estimate(spec, num_frames: int | None = None) -> dict | None:
-        """Best stored timing for this content: a benchmark beats a preview."""
-        for path in (benchmark_dir(spec) / "_timing.json", preview_dir(spec) / "_timing.json"):
-            if path.is_file():
-                timing = json.loads(path.read_text())
-                assets_s = asset_seconds(path.parent / "_assets")
-                return estimate(spec, timing, assets_s, num_frames)
-        return None
+        return stored_estimate(ws, spec, num_frames)
 
     def benchmark_dir(spec) -> Path:
         return ws.root / "previews" / f"{content_hash(spec)}_benchmark"
