@@ -2,9 +2,9 @@
 
 Synthesizer generates labelled synthetic computer-vision datasets for robot pick-and-place: fixed workspace cameras and wrist cameras looking at cluttered tables and bins. You describe the dataset in a YAML spec (objects, clutter, workspace, cameras, lighting, labels). The engine normalises your meshes, drops them into the scene with physics and renders every frame. It writes COCO, YOLO, instance/semantic masks, depth, and full 6D poses with camera intrinsics.
 
-**Status: milestone 0.** The engine and the `synth` CLI work, with Blender Cycles as the render backend. Planned:
+**Status: milestone 1.** The engine and the `synth` CLI work, with Blender Cycles as the render backend. An MCP server lets an AI assistant design, preview and generate datasets for you (local stdio transport: Claude Code, Claude Desktop, Cursor, VS Code, ...). Planned:
 
-- an MCP server, so any MCP-capable AI client (Claude, ChatGPT, Cursor, ...) can design and run datasets
+- an HTTP transport for the MCP server, so remote clients such as ChatGPT can connect (next)
 - an asset pipeline that builds meshes from CAD files and photos
 - a built-in agent that does not depend on one model provider
 - Isaac Sim and Unreal render backends
@@ -19,7 +19,7 @@ git clone <this repo> && cd Synthesizer
 pip install -e .            # add [dev] for pytest
 ```
 
-The engine also needs `trimesh` (mesh loading) and, for drop physics, `mujoco`. If they are not pulled in by your install, run `pip install trimesh mujoco`. Without MuJoCo, `physics.mode: drop` falls back to non-overlapping placement and prints a warning.
+This installs the engine's dependencies, including `trimesh` (mesh loading), `mujoco` (drop physics) and `mcp` (the official MCP Python SDK, for `synth mcp`). If MuJoCo cannot be imported, `physics.mode: drop` falls back to non-overlapping placement and prints a warning.
 
 Rendering needs Blender. Use either of these:
 
@@ -40,13 +40,20 @@ synth devices
 
 ## Quickstart
 
-`examples/bin_picking.yaml` uses only built-in shapes, so it needs no downloads.
+The example specs ship with the package as templates. `bin_picking` uses only built-in shapes, so it needs no downloads.
 
 ```bash
-synth validate examples/bin_picking.yaml     # check the spec and referenced files
-synth generate examples/bin_picking.yaml     # 4 frames x 2 cameras -> output/bin_picking_demo
-synth generate examples/bin_picking.yaml --frames 500 --samples 64 --out /data/bins
+synth init                                   # list templates (bin_picking, custom_mesh)
+synth init bin_picking                       # copy bin_picking.yaml into the current folder
+synth validate bin_picking.yaml              # check the spec and referenced files
+synth preview bin_picking.yaml               # 2 quick low-res frames with labels drawn on
+synth generate bin_picking.yaml              # 4 frames x 2 cameras -> datasets/bin_picking_demo
+synth generate bin_picking.yaml --frames 500 --samples 64 --out /data/bins
 ```
+
+If a spec has no `output_dir`, the dataset goes to `datasets/<name>` next to the spec.
+
+`synth preview spec.yaml [--frames N] [--out DIR]` renders a few frames at reduced resolution (at most 480 px wide) and 16 samples, then saves copies with masks, boxes and class names drawn on in `<out>/overlays`. The default `<out>` is `previews/<name>` next to the spec. Use it to check objects, clutter, lighting and camera views before a long run.
 
 Useful `generate` flags:
 
@@ -58,9 +65,23 @@ Useful `generate` flags:
 | `--device auto\|cpu\|gpu` | Override `render.device` |
 | `--samples N` | Override `render.samples` |
 | `--blender PATH` | Blender executable |
+| `--no-finalize` | Skip writing annotations (for parallel shards, then run `synth finalize spec.yaml`) |
+| `--events-json` | Print progress as JSON lines (used by the MCP job runner) |
 | `-v` | Show Blender's output |
 
 Generation is resumable. If you run the same command again, it skips every frame whose images already exist.
+
+## Use it from an AI assistant (MCP)
+
+`synth mcp` runs a local MCP server over stdio. The assistant can inspect your meshes, write specs, render previews and, once you approve a preview, run the full generation as a background job. It writes only inside one workspace folder.
+
+To set it up in Claude Code:
+
+1. Find the Python of the environment where Synthesizer is installed: `which python` (with that environment active).
+2. Register the server: `claude mcp add synthesizer -- /path/to/python -m synthesizer.cli mcp --workspace ~/synth-workspace`
+3. Start `claude` and ask for a dataset, for example "make a bin-picking dataset of M6 nuts seen by a wrist camera".
+
+See [docs/mcp.md](docs/mcp.md) for Claude Desktop and other clients, the tool reference, the safety model and troubleshooting.
 
 ## Spec reference
 
@@ -68,7 +89,7 @@ Relative paths in a spec resolve against the spec file's folder. Ranges can be w
 
 | Section | Key fields |
 |---|---|
-| top level | `name`, `seed`, `num_frames` (scenes; every camera renders every scene), `output_dir`, `backend` (default `blender`) |
+| top level | `name`, `seed`, `num_frames` (scenes; every camera renders every scene), `output_dir` (default `datasets/<name>`), `backend` (default `blender`) |
 | `objects[]` | Labelled objects. `name`, `category` (class label), `source` (`{primitive: box\|cylinder\|sphere\|cone\|capsule\|torus}` or `{file, up_axis, unit_scale}`), `count` [min,max] per frame, `size` (longest side in metres; omit to keep a file's size), `material` (`keep` \| `random`) |
 | `distractors` | Unlabelled clutter. `count`, `primitives`, `asset_dir` (+ `asset_up_axis`, `asset_unit_scale`), `size`, `aspect_jitter` |
 | `workspace` | `type` (`table` \| `bin`), `spawn_area` (x, y metres), `bin` (`inner_size`, `wall_height`, `wall_thickness`), `surface` (`texture_dir`, `color_value`, `tile_size`, `roughness`) |
@@ -90,7 +111,7 @@ A wrist camera aims at a random labelled object from above, tilted at most `appr
 ## Output
 
 ```
-output/<name>/
+datasets/<name>/
   images/000012_overhead.png          RGB, 8-bit
   masks/instance/000012_overhead.png  uint16, pixel = instance id (0 = none)
   masks/semantic/000012_overhead.png  uint8 (uint16 if >255 classes), pixel = category id (0 = background)
@@ -113,7 +134,7 @@ Image names are `<frame:06d>_<camera>`.
 
 ## Using your own meshes
 
-`examples/custom_mesh.yaml` is a template for a CAD part with a calibrated camera.
+`synth init custom_mesh` copies a template for a CAD part with a calibrated camera.
 
 ```yaml
 objects:
@@ -150,13 +171,13 @@ cameras:
 
 ```bash
 # two GPUs on one machine, same output folder
-CUDA_VISIBLE_DEVICES=0 synth generate spec.yaml --frames 10000 --start 0    --count 5000 &
-CUDA_VISIBLE_DEVICES=1 synth generate spec.yaml --frames 10000 --start 5000 --count 5000 &
+CUDA_VISIBLE_DEVICES=0 synth generate spec.yaml --frames 10000 --start 0    --count 5000 --no-finalize &
+CUDA_VISIBLE_DEVICES=1 synth generate spec.yaml --frames 10000 --start 5000 --count 5000 --no-finalize &
 wait
-synth generate spec.yaml --frames 10000      # nothing left to render: rebuilds annotations for all frames
+synth finalize spec.yaml                     # builds annotations for all rendered frames
 ```
 
-Every run rebuilds the annotation files from all frames present in the output folder. When shards run in parallel, finish with one plain run, as in the last line above, so `coco.json`, YOLO labels and `frames.jsonl` cover every frame. For several machines, render the shards separately, merge the output folders (including `_layouts/`), then run once more.
+A run without `--no-finalize` rebuilds the annotation files from all frames present in the output folder. When shards run in parallel, skip that step in each shard and run `synth finalize` once at the end (pass `--out` if the shards used `--out`), so `coco.json`, YOLO labels and `frames.jsonl` cover every frame. For several machines, render the shards separately, merge the output folders (including `_layouts/`), then finalize once.
 
 ## Architecture
 
@@ -193,7 +214,7 @@ Implement `Backend` from `src/synthesizer/backends/base.py` and register it in `
   - `image`: the RGB render as an 8-bit PNG
   - `raw`: an `.npz` with `ids` (HxW `uint16`, the layout `instance_id` at each pixel, 0 for background or unlabelled objects, no anti-aliasing) and `depth` (HxW `float32`, metres along the camera z axis, 0 for no hit)
 
-  Report progress with `on_event({"type": "image_done", "frame": i, "camera": name, "seconds": s, "done": n, "total": m})`. The CLI reads all of these keys. and raise `BackendError` on failure.
+  Report progress with `on_event({"type": "image_done", "frame": i, "camera": name, "seconds": s, "done": n, "total": m})`. The CLI reads all of these keys. Raise `BackendError` on failure.
 
 Masks, COCO, YOLO and poses are all derived from these two files by the shared writers.
 

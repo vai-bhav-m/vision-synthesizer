@@ -1,12 +1,12 @@
 # Template: your own part on a table, seen by a calibrated fixed camera and a wrist camera.
-# Copy this file, replace the placeholder paths, then:
-#   synth validate examples/custom_mesh.yaml
-#   synth generate examples/custom_mesh.yaml
+# Get a copy with `synth init custom_mesh`, replace the placeholder paths, then:
+#   synth validate custom_mesh.yaml
+#   synth generate custom_mesh.yaml
 # Relative paths are resolved against the folder this file is in.
 name: bracket_table
 seed: 0
 num_frames: 200
-output_dir: ../output/bracket_table
+output_dir: datasets/bracket_table
 
 objects:
   - name: bracket

@@ -36,3 +36,31 @@ def make_spec(tmp_path: Path, **overrides) -> DatasetSpec:
 @pytest.fixture
 def spec_factory(tmp_path):
     return lambda **kw: make_spec(tmp_path, **kw)
+
+
+# ------------------------------------------------------------ fake job runner
+class FakeJobCommand:
+    """Replaces the ``synth generate`` command a JobManager launches with a tiny
+    Python script (``script``), so job handling can be tested without Blender."""
+
+    def __init__(self):
+        self.script = "pass"
+        self.calls: list[list[str]] = []
+
+
+@pytest.fixture
+def fake_job(monkeypatch):
+    import subprocess
+    import sys
+
+    fake = FakeJobCommand()
+    real_popen = subprocess.Popen
+
+    def popen(cmd, *args, **kwargs):
+        if isinstance(cmd, list) and "synthesizer.cli" in cmd:
+            fake.calls.append(list(cmd))
+            cmd = [sys.executable, "-c", fake.script]
+        return real_popen(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    return fake

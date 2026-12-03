@@ -1,10 +1,10 @@
 # Quickstart: bin picking with built-in shapes, no downloads needed.
-# Run:  synth generate examples/bin_picking.yaml
+# Run:  synth init bin_picking && synth generate bin_picking.yaml
 # Paths are relative to this file.
 name: bin_picking_demo
 seed: 7
 num_frames: 4
-output_dir: ../output/bin_picking_demo
+output_dir: datasets/bin_picking_demo
 
 objects:
   - name: ring

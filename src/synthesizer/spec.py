@@ -239,7 +239,7 @@ class DatasetSpec(_Base):
     name: str
     seed: int = 0
     num_frames: int = Field(ge=1, description="Scenes to generate; each camera renders each.")
-    output_dir: Path
+    output_dir: Path = Field(None, description="Where to write the dataset. Default: datasets/<name>.")  # type: ignore[assignment]
     backend: str = Field("blender", description="Renderer backend.")
     objects: list[ObjectSpec] = Field(min_length=1)
     distractors: DistractorSpec = Field(default_factory=DistractorSpec)
@@ -253,6 +253,8 @@ class DatasetSpec(_Base):
 
     @model_validator(mode="after")
     def _check(self) -> "DatasetSpec":
+        if self.output_dir is None:
+            self.output_dir = Path("datasets") / self.name
         names = [o.name for o in self.objects]
         if len(set(names)) != len(names):
             raise ValueError("object names must be unique")

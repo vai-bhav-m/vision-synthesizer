@@ -1,9 +1,10 @@
-"""Command line: ``synth validate | generate | devices | schema``."""
+"""Command line: ``synth init | validate | preview | generate | finalize | devices | schema | mcp``."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -14,16 +15,22 @@ from .backends import BACKENDS, BackendError, get_backend
 from .spec import check_files, json_schema, load_spec
 
 
-def _load(path: str):
+def _fail(message: str, events_json: bool = False):
+    if events_json:
+        print(json.dumps({"type": "error", "message": message}), flush=True)
+    sys.exit(message)
+
+
+def _load(path: str, events_json: bool = False):
     try:
         spec = load_spec(path)
     except ValidationError as e:
-        sys.exit(f"Invalid spec {path}:\n{e}")
+        _fail(f"Invalid spec {path}:\n{e}", events_json)
     except FileNotFoundError:
-        sys.exit(f"Spec not found: {path}")
+        _fail(f"Spec not found: {path}", events_json)
     problems = check_files(spec)
     if problems:
-        sys.exit("Spec problems:\n  " + "\n  ".join(problems))
+        _fail("Spec problems:\n  " + "\n  ".join(problems), events_json)
     return spec
 
 
@@ -35,7 +42,7 @@ def cmd_validate(args) -> None:
 
 
 def cmd_generate(args) -> None:
-    spec = _load(args.spec)
+    spec = _load(args.spec, args.events_json)
     if args.out:
         spec.output_dir = Path(args.out).resolve()
     if args.frames:
@@ -47,6 +54,9 @@ def cmd_generate(args) -> None:
     t0 = time.time()
 
     def on_event(e: dict) -> None:
+        if args.events_json:  # machine-readable progress for the MCP job runner
+            print(json.dumps(e), flush=True)
+            return
         kind = e.get("type")
         if kind == "backend":
             print(f"backend: {e['name']} ({e['detail']})")
@@ -76,8 +86,46 @@ def cmd_generate(args) -> None:
             finalize_output=not args.no_finalize,
         )
     except (BackendError, RuntimeError) as e:
+        if args.events_json:
+            print(json.dumps({"type": "error", "message": str(e)}), flush=True)
         sys.exit(f"error: {e}")
-    print(f"dataset: {spec.output_dir}")
+    if not args.events_json:
+        print(f"dataset: {spec.output_dir}")
+
+
+def cmd_init(args) -> None:
+    from importlib.resources import files
+
+    names = sorted(p.name[:-5] for p in files("synthesizer.templates").iterdir() if p.name.endswith(".yaml"))
+    if not args.template:
+        print("templates: " + ", ".join(names))
+        return
+    if args.template not in names:
+        sys.exit(f"unknown template {args.template!r}; available: {', '.join(names)}")
+    dest = Path(args.dest or f"{args.template}.yaml")
+    if dest.exists():
+        sys.exit(f"{dest} already exists")
+    dest.write_text(files("synthesizer.templates").joinpath(f"{args.template}.yaml").read_text())
+    print(f"wrote {dest}")
+
+
+def cmd_preview(args) -> None:
+    spec = _load(args.spec)
+    from .preview import render_preview
+
+    out = Path(args.out or Path(args.spec).resolve().parent / "previews" / spec.name).resolve()
+    images, stats = render_preview(spec, out, frames=args.frames)
+    sheet = out / "overlays"
+    sheet.mkdir(exist_ok=True)
+    for name, img in images:
+        img.save(sheet / name)
+    print(f"{len(images)} preview images with labels in {sheet}  ({stats['annotations']} annotations)")
+
+
+def cmd_mcp(args) -> None:
+    from .mcp_server import serve
+
+    serve(args.workspace, args.read_dir or [])
 
 
 def cmd_finalize(args) -> None:
@@ -135,6 +183,7 @@ def main(argv: list[str] | None = None) -> None:
     g.add_argument("--blender", help="path to the blender executable")
     g.add_argument("--no-finalize", action="store_true",
                    help="skip writing annotations (for parallel shards; run `synth finalize` after)")
+    g.add_argument("--events-json", action="store_true", help="print progress as JSON lines")
     g.add_argument("-v", "--verbose", action="store_true", help="show Blender's output")
     g.set_defaults(func=cmd_generate)
 
@@ -146,6 +195,24 @@ def main(argv: list[str] | None = None) -> None:
     d = sub.add_parser("devices", help="list backends and GPUs/CPUs they can use")
     d.add_argument("--blender", help="path to the blender executable")
     d.set_defaults(func=cmd_devices)
+
+    i = sub.add_parser("init", help="copy a template spec (no name: list templates)")
+    i.add_argument("template", nargs="?")
+    i.add_argument("dest", nargs="?", help="where to write it (default: <template>.yaml)")
+    i.set_defaults(func=cmd_init)
+
+    pv = sub.add_parser("preview", help="render a few low-quality frames with labels drawn on")
+    pv.add_argument("spec")
+    pv.add_argument("--frames", type=int, default=2)
+    pv.add_argument("--out", help="preview folder (default: next to the dataset)")
+    pv.set_defaults(func=cmd_preview)
+
+    m = sub.add_parser("mcp", help="run the MCP server (stdio) for AI assistants")
+    m.add_argument("--workspace", default=os.environ.get("SYNTH_WORKSPACE", "~/synth-workspace"),
+                   help="folder the AI may write to (default: $SYNTH_WORKSPACE or ~/synth-workspace)")
+    m.add_argument("--read-dir", action="append",
+                   help="extra read-only folder for assets (repeatable)")
+    m.set_defaults(func=cmd_mcp)
 
     s = sub.add_parser("schema", help="print the spec JSON schema")
     s.set_defaults(func=cmd_schema)
