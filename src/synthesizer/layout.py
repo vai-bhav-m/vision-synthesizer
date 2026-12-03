@@ -3,8 +3,14 @@
 ``sample_frame`` turns the spec into a fully specified frame description:
 which assets go where (after physics), their materials, the lights, the
 environment and every camera's intrinsics and pose. A backend only has to
-render that description; it never makes random choices itself. Frames are
-seeded by (spec seed, frame index), so any frame can be regenerated alone.
+render that description; it never makes random choices itself.
+
+Randomization levels: frame ``f`` is view ``f % V`` of scene ``f // V``
+(``V = randomization.views_per_scene``). A scene fixes which objects exist and
+where they settled (one physics run) plus every look that is not listed in
+``randomization.per_view``; each view re-samples the cameras and the per-view
+looks. Scenes are seeded by (seed, scene) and views by (seed, scene, view),
+so any frame can still be regenerated on its own.
 """
 
 from __future__ import annotations
@@ -39,6 +45,7 @@ from .spec import (
 
 MAX_FRAME_TRIES = 10
 MAX_CAMERA_TRIES = 20
+_LOOK_STREAM = 7_919  # separates the per-scene look stream from the physics stream
 
 
 def _u(rng: np.random.Generator, r) -> float:
@@ -87,6 +94,7 @@ class LayoutSampler:
             self.surface_z = 0.0
             self.spawn_area = np.array(ws.spawn_area, dtype=float)
             self.static_boxes = []
+        self._cache: tuple[int, list[dict]] | None = None
 
     # ---------------------------------------------------------------- objects
     def _sample_objects(self, rng) -> list[dict]:
@@ -101,7 +109,7 @@ class LayoutSampler:
                     "asset": info.name,
                     "category": o.category,
                     "scale": [s, s, s],
-                    "material": _random_material(rng) if o.material == "random" else {"mode": "keep"},
+                    "material": None if o.material == "random" else {"mode": "keep"},
                     "_info": info,
                 })
                 next_id += 1
@@ -118,7 +126,7 @@ class LayoutSampler:
                     "asset": info.name,
                     "category": None,
                     "scale": scale.round(6).tolist(),
-                    "material": _random_material(rng),
+                    "material": None,
                     "_info": info,
                 })
         return objs
@@ -130,12 +138,14 @@ class LayoutSampler:
     def _drop(self, rng, objs: list[dict]) -> None:
         bodies, z = [], self.surface_z + _u(rng, self.spec.physics.drop_height)
         for o in objs:
-            hull = o["_info"].hull * np.asarray(o["scale"])
+            scale = np.asarray(o["scale"])
+            hull = o["_info"].hull * scale
+            parts = [p * scale for p in o["_info"].parts] if o["_info"].parts else None
             radius = float(np.linalg.norm(hull, axis=1).max())
             z += radius
             pos = np.array([*self._spawn_xy(rng, radius), z])
             z += radius + 0.005
-            bodies.append(physics.Body(hull, pos, random_quat(rng)))
+            bodies.append(physics.Body(hull, pos, random_quat(rng), parts))
         settled = physics.settle(bodies, self.static_boxes, self.spec.physics.settle_time_s)
         keep = []
         for o, (p, q) in zip(objs, settled):
@@ -200,21 +210,28 @@ class LayoutSampler:
         inside = (z > 0.01) & (uv[:, 0] >= 0) & (uv[:, 0] < width) & (uv[:, 1] >= 0) & (uv[:, 1] < height)
         return int(inside.sum())
 
-    def _sample_cameras(self, rng, objs) -> list[dict] | None:
+    def _sample_cameras(self, rng, objs, strict: bool = True) -> list[dict] | None:
+        """Sample every camera. With ``strict``, return None if a camera can't
+        see ``min_visible_objects`` targets; otherwise keep its best attempt."""
         n_targets = sum(1 for o in objs if o["instance_id"])
         need = min(self.spec.output.min_visible_objects, n_targets)
         cams = []
         for cam in self.spec.cameras:
             w, h = self.spec.camera_resolution(cam)
             K = self._intrinsics(rng, cam, w, h)
+            best, best_n = None, -1
             for _ in range(MAX_CAMERA_TRIES):
                 c2w = self._camera_pose(rng, cam, objs)
-                if self._targets_in_view(K, c2w, w, h, objs) >= need:
+                n = self._targets_in_view(K, c2w, w, h, objs)
+                if n > best_n:
+                    best, best_n = c2w, n
+                if n >= need:
                     break
             else:
-                return None
+                if strict:
+                    return None
             cams.append({"name": cam.name, "resolution": [w, h], "K": K.round(6).tolist(),
-                         "cam2world": c2w.round(8).tolist()})
+                         "cam2world": best.round(8).tolist()})
         return cams
 
     # ------------------------------------------------------------ look & feel
@@ -258,18 +275,27 @@ class LayoutSampler:
             "roughness": round(_u(rng, S.roughness), 3),
         }
 
-    # ------------------------------------------------------------------ frame
-    def sample_frame(self, index: int) -> dict:
-        rng = np.random.default_rng([self.spec.seed, index])
+    def _materials(self, rng, objs: list[dict]) -> None:
+        for o in objs:
+            if o["material"] is None or o["material"].get("mode") == "random":
+                o["material"] = _random_material(rng)
+
+    # ------------------------------------------------------------------ scene
+    def _scene(self, scene: int) -> list[dict]:
+        """Objects after physics for one scene (cached: views of a scene are consecutive)."""
+        if self._cache is not None and self._cache[0] == scene:
+            return self._cache[1]
+        rng = np.random.default_rng([self.spec.seed, scene])
         for _ in range(MAX_FRAME_TRIES):
             objs = self._sample_objects(rng)
             (self._drop if self.use_physics else self._place)(rng, objs)
-            cams = self._sample_cameras(rng, objs)
-            if cams is not None:
+            # view 0 must satisfy the visibility rule, so a hopeless pile is re-dropped
+            view_rng = np.random.default_rng([self.spec.seed, scene, 0])
+            if self._sample_cameras(view_rng, objs) is not None:
                 break
         else:
             raise RuntimeError(
-                f"frame {index}: could not get {self.spec.output.min_visible_objects} target(s) "
+                f"scene {scene}: could not get {self.spec.output.min_visible_objects} target(s) "
                 "in view; check camera position/look_at and the spawn area"
             )
         if self.assets.bin is not None:
@@ -277,18 +303,41 @@ class LayoutSampler:
             objs.append({
                 "instance_id": 0, "asset": self.assets.bin.name, "category": None,
                 "scale": [1.0, 1.0, 1.0], "pose": pose(np.eye(3), np.array([0, 0, h / 2])),
-                "material": _random_material(rng),
+                "material": None, "_info": self.assets.bin,
             })
+        self._cache = (scene, objs)
+        return objs
+
+    # ------------------------------------------------------------------ frame
+    def sample_frame(self, index: int) -> dict:
+        scene, view = self.spec.scene_view(index)
+        objs = [dict(o) for o in self._scene(scene)]
+        per_view = set(self.spec.randomization.per_view)
+        scene_looks = np.random.default_rng([self.spec.seed, scene, _LOOK_STREAM])
+        view_looks = np.random.default_rng([self.spec.seed, scene, view, _LOOK_STREAM])
+        # Draw every look from both streams in a fixed order, so a scene-level
+        # look is identical in all views no matter what per_view contains.
+        looks = {}
+        for item, fn in (("materials", None), ("lighting", self._lights),
+                         ("environment", self._environment), ("surface", self._surface)):
+            rng = view_looks if item in per_view else scene_looks
+            if fn is None:
+                self._materials(rng, objs)
+            else:
+                looks[item] = fn(rng)
+        cams = self._sample_cameras(np.random.default_rng([self.spec.seed, scene, view]), objs, strict=False)
         for o in objs:
             o.pop("_info", None)
             o["pose"] = np.asarray(o["pose"]).round(8).tolist()
         return {
             "index": index,
+            "scene": scene,
+            "view": view,
             "objects": objs,
             "cameras": cams,
-            "lights": self._lights(rng),
-            "environment": self._environment(rng),
-            "surface": self._surface(rng),
+            "lights": looks["lighting"],
+            "environment": looks["environment"],
+            "surface": looks["surface"],
         }
 
 

@@ -8,6 +8,7 @@ separately (for example on several machines) and merged into one folder.
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Callable
 
@@ -20,6 +21,14 @@ from .spec import DatasetSpec
 from .writers import finalize, image_stem
 
 EventHandler = Callable[[dict], None]
+
+
+def clear_renders(root: Path) -> None:
+    """Delete a dataset folder's renders and labels but keep its asset cache."""
+    if Path(root).is_dir():
+        for child in Path(root).iterdir():
+            if child.name != "_assets":
+                shutil.rmtree(child) if child.is_dir() else child.unlink()
 
 
 def generate(

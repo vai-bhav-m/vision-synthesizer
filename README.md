@@ -11,17 +11,19 @@ Every image comes with instance masks, semantic masks, depth and 6D object poses
 
 ## What you get
 
-- **Realistic piles:** objects fall into bins or onto tables with MuJoCo physics.
+- **Realistic piles:** objects fall into bins or onto tables with MuJoCo physics; concave parts nest and tangle thanks to convex decomposition.
 - **Robot cameras:** fixed workspace cameras and wrist cameras that approach objects from above. Give a real camera's intrinsics to match it.
-- **Domain randomization:** clutter, materials, surfaces, HDRI backgrounds and lighting change every frame.
-- **Labels:** COCO (boxes + instance masks), YOLO, semantic masks, depth, camera and object poses.
+- **Domain randomization:** clutter, materials, surfaces, HDRI backgrounds and lighting, per scene or per view.
+- **Labels:** COCO (boxes + instance masks), YOLO, BOP (6D pose), semantic masks, depth, camera and object poses.
+- **Photo to asset:** turn a photo into a mesh with SAM 3D running on your own GPU server.
+- **Know before you run:** a time estimate for the full job from a preview or one benchmark frame.
 - **AI-native:** an MCP server lets Claude (and other MCP clients) inspect your meshes, write the spec, show labelled previews and run the job once you approve.
 - **Scales:** uses NVIDIA/AMD/Intel/Apple GPUs when present, otherwise the CPU; runs are resumable and can be split across machines.
 
 ## Setup
 
 ```bash
-pip install -e .            # Python 3.10+
+pip install -e ".[decompose]"   # Python 3.10+
 pip install bpy             # or install Blender and put `blender` on PATH
 synth devices               # check Blender and GPU
 ```
@@ -44,11 +46,13 @@ Then ask, for example: *"Here's my bracket STL in ~/synth-workspace/assets. Make
 
 ## Docs
 
+- [BOP output](docs/bop.md): 6D-pose datasets in BOP format
+- [Image-to-3D API](docs/image-to-3d-api.md): the contract your SAM 3D server implements
 - [User guide](docs/guide.md): CLI, spec reference, outputs, your own meshes and cameras, scaling, architecture
 - [MCP server](docs/mcp.md): setup for Claude Code / Desktop and other clients, tools, safety model
 - [Prior art](docs/prior-art.md): related open-source projects and what we learned from them
 
-Status: engine and MCP server working; image-to-3D assets, BOP export and more backends (Isaac Sim, Unreal) are next.
+Status and plans: see the [roadmap](ROADMAP.md).
 
 The showcase images are made by [scripts/make_showcase.py](scripts/make_showcase.py).
 

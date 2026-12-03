@@ -9,7 +9,8 @@ import numpy as np
 import trimesh
 
 from .assets import _scene_mesh
-from .pipeline import generate
+from .estimate import Recorder, asset_seconds, estimate, timing_from_run
+from .pipeline import clear_renders, generate
 from .spec import DatasetSpec
 from .visualize import load_coco, overlay
 
@@ -36,8 +37,16 @@ def preview_spec(spec: DatasetSpec, out_dir: Path, frames: int) -> DatasetSpec:
 def render_preview(
     spec: DatasetSpec, out_dir: Path, frames: int = 2, on_event: Callable[[dict], None] = lambda e: None
 ) -> tuple[list, dict]:
-    """Render a preview; returns ([(file_name, overlay image)], stats)."""
-    stats = generate(preview_spec(spec, out_dir, frames), on_event=on_event)
+    """Render a preview; returns ([(file_name, overlay image)], stats).
+
+    ``stats`` also holds the preview's ``timing`` and a rough ``estimate`` for
+    the full spec, scaled from the preview's settings."""
+    small = preview_spec(spec, out_dir, frames)
+    clear_renders(out_dir)  # never show stale frames from an earlier version of the spec
+    rec = Recorder(on_event)
+    stats = generate(small, on_event=rec)
+    stats["timing"] = timing_from_run(small, rec, "preview")
+    stats["estimate"] = estimate(spec, stats["timing"], asset_seconds(out_dir / "_assets"))
     coco = load_coco(out_dir)
     images = [im for im in coco["images"] if im["frame"] < frames]
     return [(im["file_name"], overlay(out_dir, im, coco)) for im in images], stats

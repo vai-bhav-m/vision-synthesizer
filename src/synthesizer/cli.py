@@ -1,4 +1,4 @@
-"""Command line: ``synth init | validate | preview | generate | finalize | devices | schema | mcp``."""
+"""Command line: ``synth init | validate | preview | estimate | generate | finalize | image-to-3d | devices | schema | mcp``."""
 
 from __future__ import annotations
 
@@ -120,6 +120,54 @@ def cmd_preview(args) -> None:
     for name, img in images:
         img.save(sheet / name)
     print(f"{len(images)} preview images with labels in {sheet}  ({stats['annotations']} annotations)")
+    _print_estimate(stats["estimate"], hint=True)
+
+
+def _print_estimate(est: dict, hint: bool = False) -> None:
+    b = est["breakdown_s"]
+    print(f"estimated time for {est['frames']} frames ({est['images']} images, {est['scenes']} physics scenes): "
+          f"{est['human']}")
+    print(f"    render {b['render']:.0f}s, physics/layout {b['layout_physics']:.0f}s, assets {b['assets']:.0f}s; "
+          f"{est['basis']}")
+    if hint:
+        print("    run `synth estimate` for a measured figure (renders one full-quality frame)")
+
+
+def cmd_estimate(args) -> None:
+    spec = _load(args.spec)
+    if args.frames:
+        spec.num_frames = args.frames
+    from .estimate import benchmark
+
+    out = Path(Path(args.spec).resolve().parent / "previews" / f"{spec.name}_benchmark").resolve()
+    print("rendering one frame at full quality to time it...", flush=True)
+    _, est = benchmark(spec, out)
+    _print_estimate(est)
+
+
+def cmd_image_to_3d(args) -> None:
+    from .image_to_3d import ImageTo3DError, image_to_3d, rescale_glb
+
+    out = Path(args.out or Path(args.image).with_suffix(".glb"))
+    options = {"seed": args.seed} if args.seed is not None else {}
+    last = [-1]
+
+    def progress(frac: float, message: str) -> None:
+        pct = int(frac * 100)
+        if pct != last[0]:
+            last[0] = pct
+            print(f"  {pct:3d}% {message}", flush=True)
+
+    try:
+        meta = image_to_3d(args.image, out, mask=args.mask, options=options, url=args.url,
+                           timeout_s=args.timeout, on_progress=progress)
+        if args.size:
+            meta = {**meta, **rescale_glb(out, args.size)}
+    except (ImageTo3DError, FileNotFoundError) as e:
+        sys.exit(f"error: {e}")
+    print(f"wrote {out} (model: {meta.get('model')}; provenance in {out.name}.json)")
+    if not meta.get("scale_known"):
+        print("size unknown: pass --size METRES, or set `size` for this object in your spec")
 
 
 def cmd_mcp(args) -> None:
@@ -206,6 +254,21 @@ def main(argv: list[str] | None = None) -> None:
     pv.add_argument("--frames", type=int, default=2)
     pv.add_argument("--out", help="preview folder (default: previews/<name> next to the spec)")
     pv.set_defaults(func=cmd_preview)
+
+    e = sub.add_parser("estimate", help="time one full-quality frame and estimate the whole run")
+    e.add_argument("spec")
+    e.add_argument("--frames", type=int, help="estimate for this many frames instead of num_frames")
+    e.set_defaults(func=cmd_estimate)
+
+    it = sub.add_parser("image-to-3d", help="turn a photo into a mesh via your image-to-3D (SAM 3D) server")
+    it.add_argument("image", help="photo of one object (PNG with transparency, or give --mask)")
+    it.add_argument("--mask", help="PNG mask, white = the object")
+    it.add_argument("--out", help="output .glb (default: next to the image)")
+    it.add_argument("--size", type=float, help="real longest side in metres (the model can't know it)")
+    it.add_argument("--seed", type=int)
+    it.add_argument("--url", help="server URL (default: $SYNTH_IMAGE_TO_3D_URL); token from $SYNTH_IMAGE_TO_3D_TOKEN")
+    it.add_argument("--timeout", type=float, default=1800.0, help="seconds to wait for the job")
+    it.set_defaults(func=cmd_image_to_3d)
 
     m = sub.add_parser("mcp", help="run the MCP server (stdio) for AI assistants")
     m.add_argument("--workspace", default=os.environ.get("SYNTH_WORKSPACE", "~/synth-workspace"),

@@ -163,3 +163,50 @@ def test_wrist_camera_aims_at_object(tmp_path, cache):
     c2w = np.array(cam["cam2world"])
     assert c2w[2, 3] > 0  # above the table
     assert c2w[2, 2] < 0  # looking downwards
+
+
+# ------------------------------------------------------- randomization levels
+def _views_sampler(tmp_path, cache, per_view):
+    from conftest import make_spec
+
+    spec = make_spec(tmp_path)
+    spec.randomization.views_per_scene = 3
+    spec.randomization.per_view = per_view
+    return spec, _sampler(spec, cache)
+
+
+def _poses(frame):
+    return [(o["asset"], o["pose"]) for o in frame["objects"]]
+
+
+def test_views_share_physics(tmp_path, cache):
+    spec, s = _views_sampler(tmp_path, cache, ["lighting"])
+    f0, f1, f2, f3 = (s.sample_frame(i) for i in range(4))
+    assert (f0["scene"], f0["view"]) == (0, 0) and (f2["scene"], f2["view"]) == (0, 2)
+    assert (f3["scene"], f3["view"]) == (1, 0)
+    assert _poses(f0) == _poses(f1) == _poses(f2)  # one physics run per scene
+    assert _poses(f3) != _poses(f0)
+    assert f0["cameras"] != f1["cameras"]  # cameras always change per view
+    assert f0["lights"] != f1["lights"]  # per_view item
+    assert f0["environment"] == f1["environment"] == f2["environment"]  # per-scene items
+    assert f0["surface"] == f1["surface"]
+    assert [o["material"] for o in f0["objects"]] == [o["material"] for o in f1["objects"]]
+
+
+def test_per_view_materials(tmp_path, cache):
+    _, s = _views_sampler(tmp_path, cache, ["materials"])
+    f0, f1 = s.sample_frame(0), s.sample_frame(1)
+    assert _poses(f0) == _poses(f1)
+    assert f0["lights"] == f1["lights"]
+    rand0 = [o["material"] for o in f0["objects"] if o["material"]["mode"] == "random"]
+    rand1 = [o["material"] for o in f1["objects"] if o["material"]["mode"] == "random"]
+    assert rand0 and rand0 != rand1
+
+
+def test_view_is_reproducible_alone(tmp_path, cache):
+    """A frame rendered on its own (other machine, resume) matches the sequential run."""
+    spec, s = _views_sampler(tmp_path, cache, ["lighting", "surface"])
+    seq = [s.sample_frame(i) for i in range(5)]
+    fresh = _sampler(spec, cache)
+    assert json.dumps(fresh.sample_frame(4)) == json.dumps(seq[4])
+    assert json.dumps(fresh.sample_frame(1)) == json.dumps(seq[1])

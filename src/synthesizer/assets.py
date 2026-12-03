@@ -2,7 +2,8 @@
 
 Every asset (user meshes, built-in primitives, the bin) is converted once into
 a glTF binary that all backends import, plus a small JSON with its size and
-convex hull for the physics stage. Canonical frame: metres, Z up, origin at
+convex hull for the physics stage. Concave meshes can also get a convex
+decomposition (CoACD) so hollow and hooked parts nest and interlock in a pile. Canonical frame: metres, Z up, origin at
 the bounding-box centre. The .glb itself follows the glTF convention (Y up);
 glTF importers (Blender, Omniverse, Unreal) convert it back to Z up.
 """
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,6 +44,7 @@ class AssetInfo:
     path: Path  # canonical .glb
     extents: np.ndarray  # (3,) full size along x, y, z in metres
     hull: np.ndarray  # (N, 3) convex-hull vertices, canonical frame
+    parts: list[np.ndarray] | None = None  # convex decomposition (vertex sets), if any
 
     @property
     def longest(self) -> float:
@@ -58,6 +61,12 @@ class AssetInfo:
     @classmethod
     def from_json(cls, d: dict) -> "AssetInfo":
         return cls(d["name"], Path(d["path"]), np.array(d["extents"]), np.array(d["hull"]))
+
+    def load_mesh(self) -> trimesh.Trimesh:
+        """The canonical mesh in the internal frame (Z up, metres, bbox-centred)."""
+        mesh = _scene_mesh(trimesh.load(str(self.path), force="scene"))
+        mesh.apply_transform(Y_UP_TO_Z_UP)
+        return mesh
 
 
 # ------------------------------------------------------------------ geometry
@@ -175,6 +184,80 @@ def prepare_mesh(name: str, mesh: trimesh.Trimesh, cache: Path, key_parts: tuple
     return _write(name, trimesh.Scene(mesh), cache, key)
 
 
+# ------------------------------------------------------ convex decomposition
+CONCAVITY_THRESHOLD = 0.05  # CoACD concavity tolerance, relative to the mesh size
+_MIN_PART_VOLUME = 1e-4  # parts smaller than this fraction of the hull are dropped
+
+
+def coacd_available() -> bool:
+    try:
+        import coacd  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def is_concave(mesh: trimesh.Trimesh, tolerance: float = 0.1) -> bool:
+    """True if the convex hull is noticeably bigger than the mesh (or the mesh
+    isn't watertight, so we can't tell and decomposition is the safe choice)."""
+    if not mesh.is_watertight or mesh.volume <= 0:
+        return True
+    return mesh.convex_hull.volume > mesh.volume * (1 + tolerance)
+
+
+def decompose(mesh: trimesh.Trimesh, max_parts: int, seed: int = 0) -> list[np.ndarray]:
+    """Convex parts (as vertex arrays) of a mesh with CoACD."""
+    import coacd
+
+    coacd.set_log_level("error")
+    result = coacd.run_coacd(
+        coacd.Mesh(np.asarray(mesh.vertices, float), np.asarray(mesh.faces, np.int32)),
+        threshold=CONCAVITY_THRESHOLD, max_convex_hull=max_parts, seed=seed,
+    )
+    hull_volume = max(float(mesh.convex_hull.volume), 1e-12)
+    parts = []
+    for verts, _faces in result:
+        verts = np.asarray(verts, float)
+        try:
+            part = trimesh.convex.convex_hull(verts)
+        except Exception:
+            continue
+        if part.volume >= hull_volume * _MIN_PART_VOLUME:
+            parts.append(_hull(part.vertices, part.extents))
+    return parts
+
+
+def collision_parts(info: AssetInfo, mode: str, max_parts: int, cache: Path) -> list[np.ndarray] | None:
+    """Decide and compute the collision decomposition of one asset (cached)."""
+    if mode == "hull":
+        return None
+    if not coacd_available():
+        if mode == "decompose":
+            raise RuntimeError(
+                "physics.collision is 'decompose' but CoACD is not installed: pip install coacd"
+            )
+        return None
+    meta = json.loads((cache / f"{info.name}.json").read_text())
+    key = _key(meta.get("key"), mode, max_parts, CONCAVITY_THRESHOLD)
+    sidecar = cache / f"{info.name}.parts.json"
+    if sidecar.is_file():
+        d = json.loads(sidecar.read_text())
+        if d.get("key") == key:
+            return [np.array(p) for p in d["parts"]] or None
+    t0 = time.monotonic()
+    mesh = info.load_mesh()
+    parts: list[np.ndarray] = []
+    if mode == "decompose" or is_concave(mesh):
+        parts = decompose(mesh, max_parts)
+        if len(parts) < 2:  # nothing gained over the hull
+            parts = []
+    parts = [p.round(6) for p in parts]  # identical whether computed or read from the cache
+    sidecar.write_text(json.dumps({  # seconds: lets time estimates count a cold cache
+        "key": key, "seconds": round(time.monotonic() - t0, 2), "parts": [p.tolist() for p in parts],
+    }))
+    return parts or None
+
+
 # --------------------------------------------------------------- entry point
 @dataclass
 class AssetSet:
@@ -218,4 +301,9 @@ def prepare_assets(spec: DatasetSpec, cache: Path) -> AssetSet:
     if spec.workspace.type == "bin":
         b = spec.workspace.bin
         bin_info = prepare_mesh(BIN_ASSET, bin_mesh(b), cache, ("bin", b.model_dump_json()))
+
+    ph = spec.physics
+    if ph.mode == "drop":  # placement mode never simulates contacts
+        for info in [*targets.values(), *distractors]:
+            info.parts = collision_parts(info, ph.collision, ph.max_convex_parts, cache)
     return AssetSet(targets, distractors, bin_info)

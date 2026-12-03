@@ -79,17 +79,19 @@ Spec names are file names without `.yaml`: letters, digits, `_` and `-`, at most
 | `get_spec_guide` | Explains the spec format and conventions | `include_schema` (default true) | Plain text, plus the full JSON schema |
 | `list_templates` | Returns the built-in example specs | none | Template name to YAML text |
 | `inspect_asset` | Inspects a mesh file and renders it | `path`, optional `up_axis` (`y` or `z`), `unit_scale` (e.g. `0.001` for mm) | Report (vertices, faces, watertight, texture, extents, guessed units and up axis, settings used) plus 2 images: `front` and `top` |
+| `create_asset_from_image` | Turns a photo of one object into `assets/<name>.glb` via the user's image-to-3D server (`$SYNTH_IMAGE_TO_3D_URL`) | `image_path`, `name`, optional `mask_path`, `size_m` (real longest side), `seed` | Asset path, model, licence, whether the scale is known, next step. Never overwrites |
 | `validate_spec` | Checks spec YAML without saving | `spec_yaml` | `valid`, and either the problems or name, image count, categories and output folder |
 | `save_spec` | Validates and saves `<workspace>/<name>.yaml`, overwriting | `name`, `spec_yaml` | Saved path, image count, whether this content was already previewed |
 | `read_spec` | Returns a saved spec | `name` | YAML text |
-| `render_preview` | Renders a few low-resolution, low-sample frames from every camera | `spec_name`, `frames` (default 2, 1 to 6) | Summary (annotations per category, images without targets, image count of the full run) plus one image per camera and frame with masks, boxes and class names drawn on |
-| `start_generation` | Starts the full run as a background job | `spec_name`, `user_approved`, optional `num_frames` | Job status (`id`, `state`, `dataset`, ...) |
+| `render_preview` | Renders a few low-resolution, low-sample frames from every camera | `spec_name`, `frames` (default 2, 1 to 6) | Summary (annotations per category, images without targets, image count of the full run, a rough `estimated_time` for the full run) plus one image per camera and frame with masks, boxes and class names drawn on |
+| `estimate_time` | Renders one frame at full quality and extrapolates the run time | `spec_name`, optional `num_frames` | `human` (e.g. "about 3 h 10 min (2 h 40 min to 3 h 40 min)"), `seconds`, `range_s`, breakdown (assets, physics, render), `per_image_s`, `basis`, `device` |
+| `start_generation` | Starts the full run as a background job | `spec_name`, `user_approved`, optional `num_frames` | Job status (`id`, `state`, `dataset`, ...) and `estimated_time` from the latest preview or benchmark |
 | `job_status` | Reports job progress | optional `job_id` | One job: `state` (`running`, `finished`, `failed`, `cancelled`), `images_done`, `images_total`, `eta_s`, `elapsed_s`, `result` or `error`. Without `job_id`: the 10 latest jobs |
 | `cancel_job` | Stops a running job | `job_id` | Job status |
 | `dataset_summary` | Summarises a finished dataset | `name` (a saved spec name, which uses its `output_dir`, or a folder name under `datasets/`), `samples` (default 3, at most 6) | Images per camera, annotations per category, object sizes (COCO small/medium/large), images without targets, file locations, plus labelled sample images |
 | `list_devices` | Reports the render backend and devices | none | Blender version, CPUs and GPUs, or why Blender is not available |
 
-`inspect_asset` and `render_preview` send MCP progress notifications while they render.
+`inspect_asset`, `render_preview` and `estimate_time` send MCP progress notifications while they render.
 
 ## Safety model
 

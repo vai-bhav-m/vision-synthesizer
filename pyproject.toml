@@ -22,6 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+decompose = ["coacd>=1.0"]
 dev = ["pytest>=8"]
 
 [project.scripts]

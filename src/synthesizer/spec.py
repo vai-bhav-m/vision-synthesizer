@@ -143,6 +143,16 @@ class PhysicsSpec(_Base):
     )
     settle_time_s: float = Field(2.0, gt=0)
     drop_height: FloatRange = (0.05, 0.3)
+    collision: Literal["auto", "hull", "decompose"] = Field(
+        "auto",
+        description="Collision shape of meshes in drop mode. hull = one convex hull (fast, "
+        "but hollow or concave parts cannot nest or interlock); decompose = convex "
+        "decomposition with CoACD (pip install coacd); auto = decompose concave meshes "
+        "when CoACD is installed, otherwise hull.",
+    )
+    max_convex_parts: int = Field(
+        16, ge=1, le=128, description="Upper bound on convex parts per mesh when decomposing."
+    )
 
 
 # ------------------------------------------------------------------- cameras
@@ -224,7 +234,11 @@ class RenderSpec(_Base):
 
 
 class OutputSpec(_Base):
-    formats: list[Literal["coco", "yolo"]] = Field(default_factory=lambda: ["coco", "yolo"])
+    formats: list[Literal["coco", "yolo", "bop"]] = Field(
+        default_factory=lambda: ["coco", "yolo"],
+        description="Label formats. bop = BOP 6D-pose format (train_pbr layout); needs a "
+        "fixed size for every object so each has one model.",
+    )
     min_visible_pixels: int = Field(
         50, ge=1, description="Instances with fewer visible pixels get no annotation."
     )
@@ -233,12 +247,34 @@ class OutputSpec(_Base):
     )
 
 
+PerViewItem = Literal["lighting", "environment", "surface", "materials"]
+
+
+class RandomizationSpec(_Base):
+    """What changes per scene and what changes per view.
+
+    A *scene* is one physics simulation: which objects, where they settled.
+    Each scene is rendered ``views_per_scene`` times; cameras are re-sampled
+    for every view, plus whatever ``per_view`` lists. Everything else stays
+    fixed for the scene. Simulating once and rendering many views is much
+    faster and is how BOP-style datasets are made.
+    """
+
+    views_per_scene: int = Field(
+        1, ge=1, le=1000, description="Frames rendered from each physics scene (1 = new scene every frame)."
+    )
+    per_view: list[PerViewItem] = Field(
+        default_factory=lambda: ["lighting", "environment"],
+        description="Re-sampled for every view (cameras always are); the rest is per scene.",
+    )
+
+
 # ---------------------------------------------------------------- top level
 class DatasetSpec(_Base):
     version: Literal[1] = 1
     name: str
     seed: int = 0
-    num_frames: int = Field(ge=1, description="Scenes to generate; each camera renders each.")
+    num_frames: int = Field(ge=1, description="Frames to generate; each camera renders each frame.")
     output_dir: Path = Field(None, description="Where to write the dataset. Default: datasets/<name>.")  # type: ignore[assignment]
     backend: str = Field("blender", description="Renderer backend.")
     objects: list[ObjectSpec] = Field(min_length=1)
@@ -248,6 +284,7 @@ class DatasetSpec(_Base):
     cameras: list[Camera] = Field(default_factory=lambda: [FixedCamera(name="overhead")])
     lighting: LightingSpec = Field(default_factory=LightingSpec)
     environment: EnvironmentSpec = Field(default_factory=EnvironmentSpec)
+    randomization: RandomizationSpec = Field(default_factory=RandomizationSpec)
     render: RenderSpec = Field(default_factory=RenderSpec)
     output: OutputSpec = Field(default_factory=OutputSpec)
 
@@ -264,6 +301,13 @@ class DatasetSpec(_Base):
         cams = [c.name for c in self.cameras]
         if len(set(cams)) != len(cams) or not cams:
             raise ValueError("camera names must be unique and at least one camera is needed")
+        if "bop" in self.output.formats:
+            loose = [o.name for o in self.objects if o.size is not None and o.size[0] != o.size[1]]
+            if loose:
+                raise ValueError(
+                    "BOP output needs one fixed-size model per object; give a single size "
+                    f"(not a range) for: {', '.join(loose)}"
+                )
         if sum(o.count[1] for o in self.objects) > 60000:
             raise ValueError("too many object instances per frame")
         return self
@@ -275,6 +319,11 @@ class DatasetSpec(_Base):
             if o.category not in out:
                 out.append(o.category)
         return out
+
+    def scene_view(self, frame: int) -> tuple[int, int]:
+        """Frame index -> (scene index, view index within the scene)."""
+        v = self.randomization.views_per_scene
+        return frame // v, frame % v
 
     def camera_resolution(self, cam: FixedCamera | WristCamera) -> tuple[int, int]:
         return tuple(cam.resolution or self.render.resolution)  # type: ignore[return-value]

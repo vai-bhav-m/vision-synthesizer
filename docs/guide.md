@@ -52,9 +52,11 @@ If no GPU is usable, it prints `GPU: none usable (rendering will use the CPU)`.
 |---|---|
 | `synth init [TEMPLATE] [DEST]` | List the bundled templates, or copy one to `DEST` (default `<template>.yaml`). Refuses to overwrite an existing file. |
 | `synth validate SPEC` | Check the spec and that every referenced file and folder exists and has usable files. |
-| `synth preview SPEC [--frames N] [--out DIR]` | Render a few quick frames with labels drawn on. |
+| `synth preview SPEC [--frames N] [--out DIR]` | Render a few quick frames with labels drawn on, and print a rough time estimate. |
+| `synth estimate SPEC [--frames N]` | Render one frame at full quality and estimate how long the whole run takes. |
 | `synth generate SPEC [flags]` | Generate the dataset. |
 | `synth finalize SPEC [--out DIR]` | (Re)build annotations from the rendered frames in the output folder. |
+| `synth image-to-3d IMAGE [--mask M] [--size METRES] [--out OUT.glb] [--url URL]` | Turn a photo of one object into a mesh with your own image-to-3D server (see below). |
 | `synth devices [--blender PATH]` | List backends and the CPUs/GPUs they can use. |
 | `synth schema` | Print the full JSON schema of the spec, with every field, default and description. |
 | `synth mcp [--workspace DIR] [--read-dir DIR]` | Run the MCP server over stdio for AI assistants. See [mcp.md](mcp.md). |
@@ -77,7 +79,18 @@ synth generate bin_picking.yaml --frames 500 --samples 64 --out /data/bins
 
 ### preview
 
-`synth preview` renders `--frames` frames (default 2) at reduced resolution (at most 480 px wide) and at most 16 samples, then saves copies with masks, boxes and class names drawn on in `<out>/overlays`. The default `<out>` is `previews/<name>` next to the spec. Use it to check objects, clutter, lighting and camera views before a long run.
+`synth preview` renders `--frames` frames (default 2) at reduced resolution (at most 480 px wide) and at most 16 samples, then saves copies with masks, boxes and class names drawn on in `<out>/overlays`. The default `<out>` is `previews/<name>` next to the spec. Use it to check objects, clutter, lighting and camera views before a long run. A preview always re-renders, so it never shows frames from an older version of the spec.
+
+### Time estimates
+
+`synth preview` ends with a rough estimate for the full run, scaled from the preview's smaller, noisier images. For a firmer number, `synth estimate spec.yaml` renders one frame from every camera at the spec's full resolution and samples, times it and extrapolates:
+
+```
+estimated time for 2000 frames (4000 images, 200 physics scenes): about 26 h (22 h to 30 h)
+    render 93400s, physics/layout 140s, assets 11s; measured from a full-quality benchmark frame
+```
+
+The estimate counts the one-off asset preparation (convex decomposition), one physics run per scene, a cheap layout per extra view, renderer start-up, and per-image render time per camera. Render time is scaled by pixels × samples when the measurement used other settings. Estimates are for this machine and device: a GPU is often 10-50x faster than a CPU. If it is too slow, lower `render.samples` or resolution, or raise `randomization.views_per_scene`.
 
 ### generate
 
@@ -109,20 +122,47 @@ A spec is a YAML file. Relative paths resolve against the spec file's folder. Ra
 
 | Section | Key fields |
 |---|---|
-| top level | `name`, `seed`, `num_frames` (scenes; every camera renders every scene), `output_dir` (default `datasets/<name>`), `backend` (default `blender`) |
+| top level | `name`, `seed`, `num_frames` (every camera renders every frame), `output_dir` (default `datasets/<name>`), `backend` (default `blender`) |
 | `objects[]` | Labelled objects. `name`, `category` (class label), `source` (`{primitive: box\|cylinder\|sphere\|cone\|capsule\|torus}` or `{file, up_axis, unit_scale}`), `count` [min,max] per frame, `size` (longest side in metres; omit to keep a file's size), `material` (`keep` \| `random`) |
 | `distractors` | Unlabelled clutter. `count`, `primitives`, `asset_dir` (+ `asset_up_axis`, `asset_unit_scale`), `size`, `aspect_jitter` |
 | `workspace` | `type` (`table` \| `bin`), `spawn_area` (x, y metres), `bin` (`inner_size`, `wall_height`, `wall_thickness`), `surface` (`texture_dir`, `color_value`, `tile_size`, `roughness`) |
-| `physics` | `mode` (`drop` = MuJoCo fall-and-settle \| `place` = no simulation), `settle_time_s`, `drop_height` |
+| `physics` | `mode` (`drop` = MuJoCo fall-and-settle \| `place` = no simulation), `settle_time_s`, `drop_height`, `collision` (`auto` \| `hull` \| `decompose`), `max_convex_parts` |
+| `randomization` | `views_per_scene` (frames rendered from each physics scene), `per_view` (which of `lighting`, `environment`, `surface`, `materials` change every view; cameras always do) |
 | `cameras[]` | Shared: `name`, `resolution`, `fov_deg` (horizontal), `intrinsics` (`fx fy cx cy`, overrides `fov_deg`; requires `resolution`). `type: fixed`: `position`, `look_at`, `position_jitter`, `look_at_jitter`, `roll_jitter_deg`. `type: wrist`: `distance`, `approach_cone_deg`, `target_jitter` |
 | `lighting` | Area lights: `count`, `irradiance` (total W/m² at the workspace; light powers are derived from it), `distance`, `elevation_deg`, `size`, `temperature_k` |
 | `environment` | `hdri_dir`, `strength`, `color_value` (plain background when there is no HDRI) |
 | `render` | `resolution` (default for cameras), `samples`, `denoise`, `device` (`auto` \| `cpu` \| `gpu`), `gpu_backend` (`auto` \| `OPTIX` \| `CUDA` \| `HIP` \| `ONEAPI` \| `METAL`) |
-| `output` | `formats` (`coco`, `yolo`), `min_visible_pixels` (smaller instances get no annotation), `min_visible_objects` (the camera pose is resampled until this many targets are in view) |
+| `output` | `formats` (`coco`, `yolo`, `bop`; see [bop.md](bop.md)), `min_visible_pixels` (smaller instances get no annotation), `min_visible_objects` (the camera pose is resampled until this many targets are in view) |
 
 Object names and camera names must be unique. A primitive object without `size` defaults to 0.05-0.1 m.
 
 A wrist camera aims at a random labelled object from above, tilted at most `approach_cone_deg` from vertical, at a random `distance`.
+
+### Randomization levels
+
+A **scene** is one physics simulation: which objects appear and where they settle. A **view** is one rendering of a scene. Frame `f` is view `f % V` of scene `f // V`, where `V = randomization.views_per_scene`.
+
+- Cameras are re-sampled for every view.
+- Items listed in `per_view` (default `lighting` and `environment`) are re-sampled for every view too.
+- Everything else (objects, poses, clutter, the surface, and materials unless listed) stays fixed for the scene.
+
+```yaml
+randomization:
+  views_per_scene: 10        # 1 physics run, 10 different camera/lighting draws
+  per_view: [lighting, environment, materials]
+```
+
+Use `views_per_scene: 1` (the default) for the most variety per image. Use 5-25 for BOP-style data or when physics is the bottleneck. Any frame can still be rendered on its own: scenes are seeded by `(seed, scene)` and views by `(seed, scene, view)`. For later views, if no camera pose meets `min_visible_objects`, the best attempt is kept rather than re-dropping the pile.
+
+### Collision shapes
+
+In `drop` mode, every object collides as its convex hull by default. A hull fills in holes and hollows: washers can't nest, cups can't stack, and L-brackets can't hook. Convex decomposition (CoACD) splits a concave mesh into several convex parts that do.
+
+- `collision: auto` (default) decomposes meshes that are noticeably concave when CoACD is installed (`pip install coacd`, or `pip install -e ".[decompose]"`), otherwise uses hulls.
+- `collision: decompose` always decomposes and errors if CoACD is missing.
+- `collision: hull` never decomposes.
+
+Decomposition takes a few seconds per mesh, once. Results are cached next to the prepared assets. Physics with parts takes about twice as long as with hulls.
 
 ### Coordinate conventions
 
@@ -174,6 +214,21 @@ objects:
 - If you omit `size`, the real size is kept (correct for CAD parts). If you set it, the longest side is rescaled.
 - `material: keep` uses the file's own materials and textures. `random` assigns a random colour, which is useful for STL.
 - **Clutter meshes**: set `distractors.asset_dir` to a folder of meshes. All of them share `asset_up_axis` and `asset_unit_scale`.
+
+### From a photo (image-to-3D)
+
+SAM 3D Objects (Meta) and similar models turn one photo into a textured mesh. They need a large NVIDIA GPU (SAM 3D: 32 GB), so Synthesizer doesn't run them itself. It calls a server you host: a GPU box, a cloud VM, or a hosted endpoint wrapped in the same API. The contract is in [image-to-3d-api.md](image-to-3d-api.md). A reference server (with a mock engine for trying the flow without a GPU) is in [`../services/sam3d_server/`](../services/sam3d_server/).
+
+```bash
+export SYNTH_IMAGE_TO_3D_URL=http://gpu-box:8765     # and SYNTH_IMAGE_TO_3D_TOKEN if set
+synth image-to-3d widget.png --size 0.08 --out assets/widget.glb   # PNG with transparency
+synth image-to-3d photo.jpg --mask mask.png --size 0.08
+```
+
+- SAM 3D needs a mask of the object: either a transparent background or `--mask` (white = object).
+- The model can't know real size, so pass `--size` (longest side in metres), or set `size` for the object in the spec.
+- The result is a glTF (Y up): use it with `source: {file: assets/widget.glb}`.
+- `<out>.glb.json` records the server, model, licence and inputs. SAM 3D's weights are under Meta's SAM licence, which you accept yourself when downloading them.
 
 ### Textures and HDRIs
 

@@ -75,7 +75,7 @@ def mark_previewed(ws, spec_name):
 EXPECTED_TOOLS = {
     "workspace_info", "get_spec_guide", "list_templates", "inspect_asset", "validate_spec",
     "save_spec", "read_spec", "render_preview", "start_generation", "job_status", "cancel_job",
-    "dataset_summary", "list_devices",
+    "dataset_summary", "list_devices", "estimate_time", "create_asset_from_image",
 }
 
 

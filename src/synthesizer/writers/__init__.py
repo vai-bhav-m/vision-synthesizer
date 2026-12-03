@@ -9,6 +9,7 @@ Layout of a finished dataset::
     annotations/coco.json             COCO boxes + RLE instance masks
     annotations/frames.jsonl          per image: intrinsics, camera pose, object poses
     labels/000012_overhead.txt + data.yaml   YOLO
+    bop/                              BOP 6D-pose format (models + train_pbr chunks), see bop.py
 """
 
 from __future__ import annotations
@@ -112,6 +113,10 @@ def finalize(spec: DatasetSpec, root: Path) -> dict:
         write_coco(records, cats, root / "annotations" / "coco.json", spec.name)
     if "yolo" in spec.output.formats:
         write_yolo(records, cats, root)
+    if "bop" in spec.output.formats:
+        from .bop import write_bop  # trimesh + rasteriser: only when asked for
+
+        write_bop(spec, root, records)
     (root / "annotations").mkdir(parents=True, exist_ok=True)
     with open(root / "annotations" / "frames.jsonl", "w") as f:
         for r in records:

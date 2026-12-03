@@ -26,6 +26,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from . import __version__
 from .backends import BackendError, get_backend
 from .jobs import JobError, JobManager
+from .estimate import asset_seconds, benchmark, estimate
 from .preview import mesh_report, thumbnail_spec
 from .preview import render_preview as _render_preview
 from .spec import MESH_SUFFIXES, json_schema
@@ -40,12 +41,17 @@ Recommended workflow:
 1. Call workspace_info to see existing specs, assets, datasets and jobs.
 2. Ask the user what they want to detect, which cameras (fixed over the workspace and/or
    wrist-mounted), table or bin, how cluttered, and roughly how many images.
-3. For each user mesh call inspect_asset; confirm units and up axis with the user if the
+3. If the user only has photos of an object, create_asset_from_image turns one into a mesh
+   (needs their own image-to-3D server; ask for the object's real size).
+   For each user mesh call inspect_asset; confirm units and up axis with the user if the
    guess is uncertain (the 'front' thumbnail should show the object standing the right way up).
 4. Start from list_templates and get_spec_guide; write the spec; save_spec validates it.
 5. Call render_preview and SHOW THE USER the returned images. Ask whether objects, clutter,
    lighting and camera views look right; iterate on the spec.
-6. Only when the user explicitly approves, call start_generation with user_approved=true.
+6. Tell the user how long the full run will take (render_preview returns a rough estimate;
+   estimate_time measures one full-quality frame for a firmer number, worth it for long runs).
+   Suggest fewer samples, lower resolution or more views_per_scene if it is too slow.
+7. Only when the user explicitly approves, call start_generation with user_approved=true.
    Then use job_status to report progress, and dataset_summary when it finishes.
 Spec paths are relative to the workspace root. Never invent file paths: use workspace_info.
 """
@@ -60,7 +66,12 @@ SPEC_GUIDE = (
     "cameras: 'fixed' (position + look_at + jitter) and/or 'wrist' (close top-down approach to a\n"
     "  random object, distance range in m). Use intrinsics + resolution to match a real camera.\n"
     "lighting.irradiance: total light at the workspace; environment.hdri_dir / surface.texture_dir add realism.\n"
+    "physics.collision: auto|hull|decompose; decompose (CoACD) lets hollow/hooked parts nest and tangle.\n"
+    "randomization.views_per_scene: render each physics scene this many times (much faster);\n"
+    "  cameras change every view, plus randomization.per_view items (lighting, environment,\n"
+    "  surface, materials); the rest stays fixed per scene.\n"
     "render: resolution, samples (quality vs speed), device auto|cpu|gpu.\n"
+    "output.formats: coco, yolo, bop (BOP needs a single fixed size per object).\n"
     "Each frame is rendered by every camera: images = num_frames x cameras.\n"
     "Typical pick-and-place parts are 0.02-0.3 m; fixed cameras 0.5-1.2 m above the table;\n"
     "wrist cameras 0.15-0.5 m from objects.\n"
@@ -88,6 +99,8 @@ async def _run_with_progress(ctx: Context | None, fn: Callable[[Callable[[dict],
                 continue
             if e.get("type") == "image_done" and e.get("total"):
                 await ctx.report_progress(e["done"], e["total"], f"rendered {e['frame']} {e['camera']}")
+            elif e.get("type") == "progress":
+                await ctx.report_progress(round(e["fraction"] * 100), 100, e.get("message") or "working")
             elif e.get("type") in ("assets_ready", "render_start"):
                 await ctx.report_progress(0, None, e["type"].replace("_", " "))
     return fut.result()
@@ -218,6 +231,45 @@ def build_server(workspace: Workspace) -> MCPServer:
         except (WorkspaceError, FileNotFoundError) as e:
             raise ToolError(str(e)) from None
 
+    @server.tool()
+    async def create_asset_from_image(image_path: str, name: str, ctx: Context,
+                                      mask_path: str | None = None, size_m: float | None = None,
+                                      seed: int | None = None) -> dict:
+        """Turn a photo of ONE object into a mesh at assets/<name>.glb with the user's
+        image-to-3D server (SAM 3D or compatible; URL from $SYNTH_IMAGE_TO_3D_URL).
+        The photo needs a transparent background or a mask_path (white = object).
+        Models can't know real size: ask the user for the longest side and pass size_m.
+        Can take minutes. Afterwards call inspect_asset on the result and show the user."""
+        from .image_to_3d import ImageTo3DError, image_to_3d, rescale_glb
+        from .workspace import NAME_RE
+
+        if not NAME_RE.match(name):
+            raise ToolError(f"invalid asset name {name!r}: use letters, digits, '_' or '-'")
+        try:
+            image = ws.readable(image_path)
+            mask = ws.readable(mask_path) if mask_path else None
+            out = ws.writable(ws.root / "assets" / f"{name}.glb")
+            if out.exists():
+                raise WorkspaceError(f"{out} already exists; choose another name")
+            options = {"seed": seed} if seed is not None else {}
+
+            def run(ev):
+                meta = image_to_3d(image, out, mask=mask, options=options,
+                                   on_progress=lambda f, m: ev({"type": "progress", "fraction": f, "message": m}))
+                return {**meta, **rescale_glb(out, size_m)} if size_m else meta
+
+            meta = await _run_with_progress(ctx, run)
+        except ImageTo3DError as e:
+            raise ToolError(str(e)) from None
+        except ERRORS as e:
+            raise ToolError(str(e)) from None
+        return {
+            "asset": str(out.relative_to(ws.root)), "model": meta.get("model"), "licence": meta.get("licence"),
+            "scale_known": meta.get("scale_known"),
+            "next": "call inspect_asset on it; use source.file with up_axis 'y'"
+                    + ("" if meta.get("scale_known") else " and set the object's size (real size unknown)"),
+        }
+
     # ------------------------------------------------------------- preview
     @server.tool()
     async def render_preview(spec_name: str, ctx: Context, frames: int = 2) -> list:
@@ -232,13 +284,42 @@ def build_server(workspace: Workspace) -> MCPServer:
         except ERRORS as e:
             raise ToolError(str(e)) from None
         (out / "_preview_ok.json").write_text(json.dumps({"spec": spec_name}))
+        (out / "_timing.json").write_text(json.dumps(stats["timing"]))
         summary = {
             "spec": spec_name, "preview_images": len(images), "annotations": stats["annotations"],
             "per_category": stats["per_category"], "images_without_targets": stats["empty_images"],
             "full_run_would_render": spec.num_frames * len(spec.cameras),
+            "estimated_time": stats["estimate"],
             "note": "Previews use lower resolution and samples than the full run.",
         }
         return [json.dumps(summary, indent=1)] + [Image(data=to_png(img), format="png") for _, img in images]
+
+    def known_estimate(spec, num_frames: int | None = None) -> dict | None:
+        """Best stored timing for this content: a benchmark beats a preview."""
+        for path in (benchmark_dir(spec) / "_timing.json", preview_dir(spec) / "_timing.json"):
+            if path.is_file():
+                timing = json.loads(path.read_text())
+                assets_s = asset_seconds(path.parent / "_assets")
+                return estimate(spec, timing, assets_s, num_frames)
+        return None
+
+    def benchmark_dir(spec) -> Path:
+        return ws.root / "previews" / f"{content_hash(spec)}_benchmark"
+
+    @server.tool()
+    async def estimate_time(spec_name: str, ctx: Context, num_frames: int | None = None) -> dict:
+        """Measure how long the full run will take: renders ONE frame (every camera) at the
+        spec's full resolution and samples, times it with the physics, and extrapolates.
+        Takes as long as one real frame (seconds on a GPU, a minute or more on a CPU).
+        num_frames optionally overrides the spec's frame count."""
+        try:
+            spec = ws.load_spec(spec_name)
+            out = benchmark_dir(spec)
+            timing, est = await _run_with_progress(ctx, lambda ev: benchmark(spec, out, ev))
+        except ERRORS as e:
+            raise ToolError(str(e)) from None
+        (out / "_timing.json").write_text(json.dumps(timing))
+        return estimate(spec, timing, asset_seconds(out / "_assets"), num_frames) if num_frames else est
 
     # ---------------------------------------------------------- generation
     @server.tool()
@@ -257,9 +338,13 @@ def build_server(workspace: Workspace) -> MCPServer:
         if not user_approved:
             raise ToolError("the user has not approved: show the preview and ask before starting")
         try:
-            return jobs.start(ws.spec_path(spec_name), spec_name, Path(spec.output_dir), num_frames)
+            job = jobs.start(ws.spec_path(spec_name), spec_name, Path(spec.output_dir), num_frames)
         except ERRORS as e:
             raise ToolError(str(e)) from None
+        est = known_estimate(spec, num_frames)
+        if est is not None:
+            job["estimated_time"] = est["human"]
+        return job
 
     @server.tool()
     def job_status(job_id: str | None = None) -> dict:
