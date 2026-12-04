@@ -58,6 +58,7 @@ Then ask, for example: *"Here's my bracket STL in ~/synth-workspace/assets. Make
 - [User guide](docs/guide.md): CLI, spec reference, outputs, your own meshes and cameras, scaling, architecture
 - [Built-in assistant](docs/assistant.md): `synth chat` / `synth ui`, providers, approval
 - [MCP server](docs/mcp.md): setup for Claude Code / Desktop and other clients, tools, safety model
+- [T-LESS study](experiments/tless/README.md): does Synthesizer data improve CNN/ViT detection on real images?
 - [Prior art](docs/prior-art.md): related open-source projects and what we learned from them
 
 Status and plans: see the [roadmap](ROADMAP.md).

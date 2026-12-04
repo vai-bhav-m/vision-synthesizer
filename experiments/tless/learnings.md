@@ -1,0 +1,200 @@
+# What the T-LESS study teaches us about data synthesis
+
+A running log. Each entry records the evidence, the change it suggests to Synthesizer (a
+spec setting or a new feature), what happened when we tried it on `real_val`, and the
+decision. Protocol: [README → Learning from the results](README.md#learning-from-the-results).
+
+## Observations so far (before Synthesizer arms are scored)
+
+### 1. Variety beats volume for real data
+- **Evidence:** YOLO11s-seg reaches 14.1 box AP with 200 real images and only 15.8 with all
+  3,528 (one seed each). The extra images are more viewpoints of the same 7 piles.
+- **Implication:** the value of synthetic data here is new arrangements, backgrounds and
+  lighting, not more pixels of the same scenes. Synthesizer's per-scene randomisation and
+  `views_per_scene` should favour many scenes over many views of each scene.
+- **To test:** `randomization.views_per_scene` 1 vs 5 at equal image count.
+
+### 2. The BlenderProc reference looks unlike real images on several axes and still wins
+From [dataset_stats.md](dataset_stats.md), median values, real train pool vs BlenderProc PBR:
+
+| | real | BlenderProc |
+|---|---|---|
+| instances per image | 6 | 15 |
+| visible fraction | 0.94 | 0.75 |
+| sharpness (Laplacian var.) | 1462 | 262 |
+| noise sigma | 1.8 | 1.0 |
+| contrast | 74 | 51 |
+
+- BlenderProc trains on **denser, more occluded, less textured and cleaner** images than
+  the real ones, and it still beats real data. (Laplacian variance mostly measures
+  high-frequency content such as background texture and sensor noise, not focus; see
+  observation 7.) Matching real statistics exactly is not required.
+  Harder, more varied scenes generalise well.
+- **To test:** Synthesizer clutter density (`count`, `spawn_area`) at the real level vs
+  the BlenderProc level.
+- **Possible new features:** sensor noise and blur (`render.noise`, `render.blur`). There
+  is no knob for these today. Worth adding only if the screen shows sharpness or noise
+  matter.
+
+### 3. Background false positives are what a little real data fixes; part confusion is not
+From [analysis_real_test.md](analysis_real_test.md), Mask R-CNN R50, confident predictions (score ≥ 0.3):
+
+| training data | box AP | recall | correct | wrong class | background |
+|---|---|---|---|---|---|
+| 200 real | 30.0 | 35% | 23% | 59% | 17% |
+| BlenderProc 10k | 67.2 | 74% | 47% | 23% | 28% |
+| BlenderProc 10k + 200 real | 74.0 | 83% | 65% | 25% | 8% |
+
+- Adding 200 real images to synthetic data cuts background false positives from 28% to 8%
+  of confident predictions and barely moves wrong-class errors. The synthetic-to-real gap
+  shows up mainly as **detections on real clutter that never appeared in training**.
+- **Generator change suggested:** backgrounds and distractors closer to a real cell
+  (textured surfaces, HDRIs, distractor meshes). The `ourstex` arm tests the first two;
+  its background share is the number to watch.
+
+### 4. Wrong class is a fine-grained limit: confused parts differ by millimetres
+Most confused pairs (true → predicted, R50 on BlenderProc), with CAD sizes:
+
+| pair | confident errors | extents (mm) | mean surface distance after alignment |
+|---|---|---|---|
+| 1 → 2 | 3,372 | 35×35×61 vs 43×43×62 | 2.0 mm |
+| 4 → 24 | 1,215 | 40×40×78 vs 43×43×81 | 3.4 mm |
+| 19 → 20 | 898 | 66×76×47 vs 83×76×47 | 3.2 mm |
+| 2 → 3 | 824 | 43×43×62 vs 48×48×62 | 1.3 mm |
+| 21 ↔ 22, 25 ↔ 26 | ~500 each | near-identical boxes | 1.6, 2.3 mm |
+
+- The model is right about *what kind* of part it sees and wrong about *which size*.
+  With no texture, apparent size and small features are the only cues, so the
+  camera-distance distribution and image sharpness carry the class signal.
+- **Generator changes suggested:** match the camera-distance range to the real one
+  (a size cue only works if the scale prior is right); keep renders sharp enough to
+  resolve millimetre features. For the user's own parts: near-duplicate variants need
+  the same care, and the same table can be produced for them.
+
+### 5. Occluded and small parts are where all models fail
+Recall of R50 on BlenderProc + 200 real: 14% for parts less than 30% visible, 65% at
+30–60%, 90%+ above that; 12% for parts under 32×32 px. BlenderProc already trains on
+denser piles than real (observation 2), so density alone does not close this.
+
+### 6. CNN vs ViT under the same budget
+Mask R-CNN with ResNet-50 (COCO-pretrained detector) beats the DINOv2 ViT-S version on
+every arm (74.0 vs 59.4 box AP with BlenderProc + 200 real); the ViT makes more
+wrong-class errors (35–39% vs 23–25%). Its heads start from scratch, so 40k samples is
+short for it. Compare data arms within a model, not models with each other.
+Per-object, obj_07 is the outlier: 3.8 mask AP from BlenderProc alone (R50) and 64.1
+once 200 real images are added, so its synthetic appearance is the most off.
+
+### 7. Our plain set, before training: flat backgrounds and toy colours
+Measured before any model was trained on it, so this is a prediction, checked once
+scores arrive. From [dataset_stats.md](dataset_stats.md), medians:
+
+| | real | BlenderProc | ours (plain) |
+|---|---|---|---|
+| domain gap (KID ×1000, lower = closer) | 0 | 2,521 | 3,467 |
+| instances per image | 6 | 15 | 7 [p10 = 1] |
+| contrast (grey std) | 74 | 51 | 29 |
+| sharpness (Laplacian var.) | 1462 | 262 | 40 |
+| noise sigma | 1.8 | 1.0 | 0.5 |
+| brightness | 90 | 101 | 124 |
+
+Looking at samples side by side (real on top, ours below) explains every row:
+- **Backgrounds:** real scenes have marker boards, wood grain and lab clutter; ours is
+  one flat, untextured plane. That is most of the missing contrast and "sharpness".
+- **Part colour:** every T-LESS part is grey-white plastic; `material: random` paints
+  ours in saturated pastels. Colour is no cue between classes here, but the model never
+  sees white parts on a busy background.
+- **Sensor:** real images carry noise and slight JPEG/demosaic artefacts; ours are clean.
+- **Brightness:** ours are brighter; lighting irradiance could come down.
+
+Predictions to check against scores: the plain set will trail BlenderProc and show a
+**higher background-FP share** (observation 3). The textured arm (`ourstex`: Poly Haven
+surfaces and HDRIs) should close part of the gap.
+**Generator changes queued:** (1) a material range that can say "grey-white plastic
+with varied roughness" rather than keep-or-random; (2) `render.noise` for sensor
+noise; (3) lower default irradiance. Each tested on `real_val` one at a time.
+
+### 8. Plain set scored: helps a lot, trails BlenderProc, and the gap is background
+Box AP, one seed:
+
+| | YOLO11s-seg | Mask R-CNN R50 | Mask R-CNN ViT-S |
+|---|---|---|---|
+| 200 real | 14.1 | 30.0 | 23.4 |
+| ours plain | 15.7 | 47.7 | 26.0 |
+| ours plain + 200 real | 37.0 | 65.2 | 46.1 |
+| BlenderProc + 200 real | 48.0 | 74.0 | 59.4 |
+
+- **Our data improves the real-data model for all three architectures:** +22.9, +35.2 and
+  +22.7 box AP over 200 real images alone. Alone, it beats 200 real images everywhere
+  (barely for YOLO and the ViT).
+- **It trails BlenderProc** by 9–13 AP when mixed with real, 20–22 AP alone.
+- **The prediction from observation 7 holds.** Share of confident predictions on
+  background, synthetic only: ours 54% (R50), 63% (ViT), 60% (YOLO) vs BlenderProc 28%,
+  17%, and real-only 17% (R50). Wrong-class shares are similar to BlenderProc's
+  (19–27% vs 23–39%), so part shapes are rendered usefully. **The models learned the
+  parts but not what a real background looks like.**
+- Real data fixes most of it (background drops to 8–13%), which is why the mixed arm
+  closes most of the gap.
+- Recall on occluded (< 30% visible) and small parts stays the weakest, as for every arm.
+- **Next:** the textured arm (`ourstex`) is the direct test of the background
+  hypothesis. If its background share falls toward BlenderProc's, backgrounds are the
+  first thing to fix in the default spec.
+
+### 9. Textured set, before training: closer to real, and too bright
+The textured set uses the same layouts, parts and cameras as the plain one (label
+statistics are identical), so it changes one thing: Poly Haven table textures and
+HDRI environments. Medians from [dataset_stats.md](dataset_stats.md):
+
+| | real | BlenderProc | plain | textured |
+|---|---|---|---|---|
+| domain gap (KID ×1000) | 0 | 2,521 | 3,467 | 2,829 |
+| sharpness (texture content) | 1462 | 262 | 40 | 134 |
+| noise sigma | 1.8 | 1.0 | 0.5 | 1.1 |
+| brightness | 90 | 101 | 124 | 142 |
+| contrast | 74 | 51 | 29 | 33 |
+
+- Textures close about two thirds of the domain-gap difference to BlenderProc.
+- HDRI lighting at strength 0.3–1.5 on top of the lamps makes images **brighter still**
+  (142 vs 90 real); contrast barely moves. Lower lighting is now a stronger candidate.
+- Prediction: textured scores between plain and BlenderProc, with a lower background
+  share than plain.
+
+### 10. Textures and HDRIs: the background hypothesis holds
+Box AP, one seed. The textured set differs from plain only in table textures and HDRI
+lighting (same layouts, parts, cameras):
+
+| | YOLO11s-seg | Mask R-CNN R50 | Mask R-CNN ViT-S |
+|---|---|---|---|
+| plain | 15.7 | 47.7 | 26.0 |
+| **textured** | **37.1** | **56.2** | **36.1** |
+| BlenderProc | 37.7 | 67.2 | 47.8 |
+| plain + 200 real | 37.0 | 65.2 | 46.1 |
+| **textured + 200 real** | **40.3** | **66.0** | **48.6** |
+| BlenderProc + 200 real | 48.0 | 74.0 | 59.4 |
+
+- **Synthetic only, textures add +21.4, +8.5 and +10.1 box AP.** YOLO trained on our
+  textured set alone now matches BlenderProc (37.1 vs 37.7).
+- Background share of confident predictions fell as predicted: 60 → 45% (YOLO),
+  54 → 47% (R50), 63 → 42% (ViT). That is still above BlenderProc (17–28%).
+- **Mixed with real, textures add only +0.8 to +3.3.** The 200 real images already
+  taught the background, so the remaining 8–11 AP gap to BlenderProc + real is elsewhere.
+- **Where that remaining gap is** (R50, mixed): recall for parts < 30% visible 9% vs 14%
+  for BlenderProc; small parts 7% vs 12%; wrong class 31% vs 25%. BlenderProc scenes hold
+  15 parts per image against our 7 (observation 2), so they show the model far more
+  occlusion. **Clutter density is the next variable to test.**
+- **Decision:** textured surfaces and HDRIs should be the default for detection data. The
+  spec already supports them (`workspace.surface.texture_dir`, `environment.hdri_dir`);
+  the gap is that a new user has to find and download a texture library first.
+
+## Next experiments (on `real_val`, synthetic only, one change at a time)
+
+1. **Clutter density:** objects per scene and spawn area raised toward BlenderProc's
+   15 instances per image (observation 10).
+2. **Lighting level:** lower irradiance and HDRI strength (images are 1.5× brighter than
+   real; observation 9).
+3. **Part material:** grey-white plastic with varied roughness vs random colours
+   (needs a material range option; observation 7).
+4. **Sensor noise:** a `render.noise` option (observation 7).
+5. **Distractor meshes** instead of primitives; **views per scene** 1 vs 5
+   (observation 1).
+
+Also pending: 3-seed repeats of the headline arms.

@@ -1,0 +1,195 @@
+{
+ "real_pool": {
+  "images": 1000,
+  "instances_per_image": [
+   6.0,
+   3.0,
+   8.0
+  ],
+  "visible_area_px": [
+   7401.0,
+   3078.8,
+   19329.8
+  ],
+  "visible_fraction": [
+   0.94,
+   0.55,
+   0.99
+  ],
+  "class_share_min_max_pct": [
+   2.46,
+   5.24
+  ],
+  "brightness": [
+   90.4,
+   79.3,
+   138.5
+  ],
+  "contrast": [
+   74.4,
+   59.9,
+   81.9
+  ],
+  "saturation": [
+   75.5,
+   65.7,
+   83.8
+  ],
+  "sharpness": [
+   1462.4,
+   1042.5,
+   1854.4
+  ],
+  "noise_sigma": [
+   1.8,
+   1.4,
+   2.4
+  ],
+  "kid_vs_real_x1000": null
+ },
+ "pbr_10k": {
+  "images": 1000,
+  "instances_per_image": [
+   15.0,
+   11.0,
+   18.0
+  ],
+  "visible_area_px": [
+   5601.5,
+   974.3,
+   17742.9
+  ],
+  "visible_fraction": [
+   0.75,
+   0.13,
+   1.0
+  ],
+  "class_share_min_max_pct": [
+   2.53,
+   3.99
+  ],
+  "brightness": [
+   100.5,
+   65.5,
+   143.0
+  ],
+  "contrast": [
+   50.7,
+   39.7,
+   66.6
+  ],
+  "saturation": [
+   52.1,
+   24.7,
+   103.3
+  ],
+  "sharpness": [
+   262.4,
+   157.9,
+   547.3
+  ],
+  "noise_sigma": [
+   1.0,
+   0.7,
+   1.7
+  ],
+  "kid_vs_real_x1000": [
+   2521.36,
+   44.15
+  ]
+ },
+ "ours_10k": {
+  "images": 1000,
+  "instances_per_image": [
+   7.0,
+   1.0,
+   11.0
+  ],
+  "visible_area_px": [
+   5401.5,
+   1091.3,
+   18166.6
+  ],
+  "visible_fraction": null,
+  "class_share_min_max_pct": [
+   2.51,
+   4.72
+  ],
+  "brightness": [
+   124.0,
+   76.7,
+   182.0
+  ],
+  "contrast": [
+   29.0,
+   14.8,
+   48.6
+  ],
+  "saturation": [
+   50.4,
+   26.1,
+   81.8
+  ],
+  "sharpness": [
+   39.8,
+   9.3,
+   94.1
+  ],
+  "noise_sigma": [
+   0.5,
+   0.5,
+   0.7
+  ],
+  "kid_vs_real_x1000": [
+   3466.65,
+   49.13
+  ]
+ },
+ "ourstex_10k": {
+  "images": 1000,
+  "instances_per_image": [
+   7.0,
+   1.0,
+   11.0
+  ],
+  "visible_area_px": [
+   5401.5,
+   1091.3,
+   18166.6
+  ],
+  "visible_fraction": null,
+  "class_share_min_max_pct": [
+   2.51,
+   4.72
+  ],
+  "brightness": [
+   141.9,
+   90.8,
+   209.0
+  ],
+  "contrast": [
+   32.7,
+   16.9,
+   46.5
+  ],
+  "saturation": [
+   69.4,
+   32.7,
+   125.3
+  ],
+  "sharpness": [
+   133.9,
+   34.0,
+   514.1
+  ],
+  "noise_sigma": [
+   1.1,
+   0.5,
+   2.7
+  ],
+  "kid_vs_real_x1000": [
+   2828.53,
+   51.66
+  ]
+ }
+}

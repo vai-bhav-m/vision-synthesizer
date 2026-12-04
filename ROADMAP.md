@@ -16,7 +16,9 @@ Living to-do list for Synthesizer. Tick items as they land; add new ideas under 
 - [x] Time estimate before launching a job (CLI and MCP)
 - [x] Image-to-3D via a user-hosted SAM 3D server: API contract, reference server, client, CLI command, MCP tool
 - [ ] Push the branch to GitHub once the repo has a remote
-- [ ] Run the SAM 3D reference engine on a real GPU and fix whatever the untested `frame=camera` pose path needs
+- [x] Check the `frame=camera` pose math against upstream code (fixed: non-unit quaternions) and unit-test it
+- [x] Blender rendering verified on an NVIDIA GPU (OptiX, RTX PRO 4000 Blackwell): ~4x faster than CPU, estimate within 3%
+- [ ] Run the SAM 3D reference engine end to end on a GPU (needs gated weights; upstream asks for >= 32 GB VRAM and a cu121 stack without Blackwell kernels)
 - [ ] Segmentation in the image-to-3D server (SAM 3 text/point prompts) so users needn't supply masks
 - [ ] BOP: symmetries in models_info; faster amodal masks for dense meshes
 - [ ] Shared asset cache across previews and datasets (decomposition runs once per mesh, not per folder)
@@ -57,6 +59,15 @@ Living to-do list for Synthesizer. Tick items as they land; add new ideas under 
 - [ ] Shell camera sampling (elevation limits, random roll, proximity check)
 - [ ] Layout constraints: on surface, in container, against wall
 - [ ] Physics: high friction/damping while settling; stability check before rendering
+
+## Evaluation
+
+- [x] T-LESS study ([experiments/tless](experiments/tless/README.md)): Synthesizer vs real vs BlenderProc for YOLO11-seg, Mask R-CNN R50 and DINOv2 ViT-S (one seed)
+- [ ] Generator ablations on the real validation split: clutter density, lighting level, part material range, sensor noise ([learnings](experiments/tless/learnings.md))
+- [ ] Make textured surfaces and HDRIs easy defaults (fetch a CC0 starter pack)
+- [ ] Repeat headline arms with 3 seeds
+- [ ] Same protocol on a customer part with a small labelled real set
+- [ ] 6D pose evaluation (BOP toolkit)
 
 ## Project
 
