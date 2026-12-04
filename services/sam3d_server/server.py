@@ -451,15 +451,22 @@ class Sam3dEngine(Engine):
             primary = "splat.ply"
         return EngineResult(files=files, primary=primary, metadata=meta)
 
-    def _object_to_gltf_camera(self, np, vertices, pose):  # pragma: no cover - UNTESTED
-        """Apply the predicted pose, then PyTorch3D camera -> glTF camera axes."""
+    def _object_to_gltf_camera(self, np, vertices, pose):
+        """Apply the predicted pose, then PyTorch3D camera -> glTF camera axes.
+
+        Checked against upstream f91db411 (make_scene / SceneVisualizer.object_pointcloud /
+        compose_transform / camera_to_pytorch3d_camera); not yet run on real model output.
+        """
         v = np.asarray(vertices, np.float64) @ np.asarray(self._YUP_FROM_ZUP, np.float64).T  # back to Z-up local
-        w, x, y, z = pose["rotation_wxyz"]
-        # pytorch3d.transforms.quaternion_to_matrix; Transform3d is row-vector: p @ R
+        w, x, y, z = (float(c) for c in pose["rotation_wxyz"])
+        # pytorch3d.transforms.quaternion_to_matrix, including its 2/|q|^2 factor: the pose head's
+        # quaternion is not normalised upstream, so a unit-norm formula would skew the mesh.
+        k = 2.0 / (w * w + x * x + y * y + z * z)
+        # Transform3d is row-vector: p @ R
         R = np.array([
-            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+            [1 - k * (y * y + z * z), k * (x * y - z * w), k * (x * z + y * w)],
+            [k * (x * y + z * w), 1 - k * (x * x + z * z), k * (y * z - x * w)],
+            [k * (x * z - y * w), k * (y * z + x * w), 1 - k * (x * x + y * y)],
         ])
         s = np.asarray(pose["scale"][:3])
         t = np.asarray(pose["translation"][:3])

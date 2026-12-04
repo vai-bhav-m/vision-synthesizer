@@ -118,7 +118,8 @@ docker run --gpus all -p 127.0.0.1:8765:8765 \
   `pointmap` come from the job options (defaults equal upstream's).
 * `frame="object"`: exports `output["glb"]` (a `trimesh.Trimesh`, already
   Y-up, ~unit cube) as GLB; `units="normalized"`, `scale_known=false`.
-* `frame="camera"` (**untested math**): undoes the Z-up→Y-up rotation,
+* `frame="camera"` (math checked against upstream's own `make_scene` /
+  `compose_transform` code and unit-tested, but not yet run on real model output): undoes the Z-up→Y-up rotation,
   applies the predicted pose (`p @ R(q) * s + t`, PyTorch3D convention) and
   converts PyTorch3D camera axes to glTF camera axes (flip X and Z).
 * The Gaussian splat is saved with `output["gs"].save_ply()` and attached as

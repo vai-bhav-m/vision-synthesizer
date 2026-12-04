@@ -315,3 +315,42 @@ def test_mcp_create_asset_from_image(server, tmp_path, monkeypatch):
     assert again.is_error  # never overwrites
     outside = asyncio.run(call({"image_path": str(tmp_path / "nope.jpg"), "name": "x"}))
     assert outside.is_error  # outside the workspace
+
+
+# --------------------------------------------------------------------------- #
+# SAM 3D frame="camera" pose math (checked against upstream f91db411 conventions)
+# --------------------------------------------------------------------------- #
+
+def _to_cam(vertices, pose):
+    import numpy as np
+    return srv.Sam3dEngine._object_to_gltf_camera(srv.Sam3dEngine, np, vertices, pose)
+
+
+def test_camera_frame_identity_pose_only_changes_axes():
+    import numpy as np
+    pose = {"rotation_wxyz": [1, 0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]}
+    # GLB (Y-up) (1,2,3) -> upstream Z-up local (1,-3,2) -> PyTorch3D cam -> glTF cam (flip X, Z)
+    np.testing.assert_allclose(_to_cam([[1.0, 2.0, 3.0]], pose), [[-1.0, -3.0, -2.0]])
+
+
+def test_camera_frame_matches_upstream_composition():
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+
+    rng = np.random.default_rng(0)
+    p_zup = rng.uniform(-0.5, 0.5, (50, 3))  # upstream local frame (Gaussians / pre-export mesh)
+    glb = p_zup @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])  # postprocessing_utils.py:666
+    q_xyzw = Rotation.random(random_state=1).as_quat()
+    wxyz = [q_xyzw[3], *q_xyzw[:3]]
+    s, t = 0.37, np.array([0.1, -0.2, 2.5])
+    # compose_transform: Transform3d().scale(s).rotate(R).translate(t), row vectors
+    p3d = (p_zup * s) @ Rotation.from_quat(q_xyzw).as_matrix() + t
+    expected = p3d * [-1, 1, -1]  # PyTorch3D camera (X left, Z fwd) -> glTF camera (X right, -Z fwd)
+
+    pose = {"rotation_wxyz": wxyz, "translation": t.tolist(), "scale": [s] * 3}
+    np.testing.assert_allclose(_to_cam(glb, pose), expected, atol=1e-12)
+    # the pose head's quaternion is not normalised; quaternion_to_matrix is scale-invariant
+    pose["rotation_wxyz"] = [1.7 * c for c in wxyz]
+    np.testing.assert_allclose(_to_cam(glb, pose), expected, atol=1e-12)
+    # the result is in front of the glTF camera (it looks down -Z)
+    assert (_to_cam(glb, pose)[:, 2] < 0).all()
