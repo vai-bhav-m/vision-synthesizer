@@ -44,7 +44,8 @@ Living to-do list for Synthesizer. Tick items as they land; add new ideas under 
 - [ ] CAD import (STEP/IGES via OpenCASCADE), with tessellation tolerance in the spec
 - [ ] Photo textures applied to CAD parts
 - [ ] Other image-to-3D providers behind the same API (TRELLIS, Hunyuan3D)
-- [ ] CC0 textures for bins and tables; HDRI download helper
+- [x] CC0 table textures and HDRI download helper (starter pack)
+- [ ] Sensor blur / motion blur option
 
 ## Labels
 
@@ -63,8 +64,9 @@ Living to-do list for Synthesizer. Tick items as they land; add new ideas under 
 ## Evaluation
 
 - [x] T-LESS study ([experiments/tless](experiments/tless/README.md)): Synthesizer vs real vs BlenderProc for YOLO11-seg, Mask R-CNN R50 and DINOv2 ViT-S (one seed)
-- [ ] Generator ablations on the real validation split: clutter density, lighting level, part material range, sensor noise ([learnings](experiments/tless/learnings.md))
-- [ ] Make textured surfaces and HDRIs easy defaults (fetch a CC0 starter pack)
+- [x] Generator ablations on the real validation split: clutter density (+3.1 AP), sensor noise (+2.7), lighting level and part material range (no gain) ([ablation.md](experiments/tless/ablation.md))
+- [ ] Combine dense + noise, push density toward 15 parts per image, then confirm on the test scenes
+- [x] Make textured surfaces and HDRIs easy defaults: `synth assets fetch` + `"@starter"` (CC0, Poly Haven)
 - [ ] Repeat headline arms with 3 seeds
 - [ ] Same protocol on a customer part with a small labelled real set
 - [ ] 6D pose evaluation (BOP toolkit)

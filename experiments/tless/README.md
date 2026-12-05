@@ -147,6 +147,10 @@ Observations, one seed each:
 - **The remaining gap to BlenderProc (8–11 AP when mixed) is in occluded and small
   parts.** BlenderProc scenes hold about twice as many parts per image, so clutter
   density is the next variable we test. See [learnings.md](learnings.md).
+- **Generator ablations (validation split, synthetic only, 2 seeds).** Against the
+  textured base (41.4 box AP), denser piles give **+3.1** and sensor noise **+2.7**, both
+  beyond the seed spread; dimmer lighting (−1.5) and grey-white part colours (−1.4, noisy)
+  do not help. See [ablation.md](ablation.md) and [learnings.md](learnings.md#11-generator-ablations-denser-piles-and-sensor-noise-help-dimmer-light-and-grey-parts-do-not).
 
 ## Learning from the results
 
@@ -168,10 +172,10 @@ per arm, and it needs a way to try changes without tuning on the test scenes.
 | Diagnostic pattern | Likely generator cause | Knob to try |
 |---|---|---|
 | Many background false positives | backgrounds and distractors unlike real clutter | `environment.hdri_dir`, `surface.texture_dir`, `distractors.asset_dir` |
-| Wrong-class errors | parts confused; colour/material cues misleading | `material` (realistic vs random), per-part counts |
+| Wrong-class errors | parts confused; colour/material cues misleading | `material` (keep, random, or an HSV/roughness range), per-part counts |
 | Low recall when heavily occluded | piles sparser than real | `count`, `spawn_area`, `drop_height` |
 | Low recall on small objects | camera distance or blur mismatch | `cameras[].distance`, render resolution |
-| Sharpness or noise far from real | renderer cleaner or softer than the sensor | *no knob yet:* sensor noise / blur would be new features |
+| Sharpness or noise far from real | renderer cleaner or softer than the sensor | `render.sensor_noise` (blur: no knob yet) |
 | One object far below the rest | that part's mesh, material or frequency | per-object spec |
 
 ### Iteration protocol

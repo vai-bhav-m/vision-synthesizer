@@ -30,7 +30,7 @@ workspace:
   type: table
   spawn_area: [0.5, 0.35]            # x, y metres around the origin where objects are dropped
   surface:
-    # texture_dir: textures/tables  # optional: images for the table top (e.g. Poly Haven CC0 textures)
+    # texture_dir: "@starter"       # recommended: free CC0 pack (run `synth assets fetch`) or your own folder
     tile_size: [0.3, 1.5]
 
 physics:
@@ -38,7 +38,7 @@ physics:
   drop_height: [0.05, 0.25]
 
 environment:
-  # hdri_dir: hdris                  # optional: .hdr/.exr environment maps (e.g. Poly Haven CC0 HDRIs)
+  # hdri_dir: "@starter"             # recommended: free CC0 pack (run `synth assets fetch`) or your own folder
   strength: [0.3, 1.2]
 
 cameras:
@@ -62,6 +62,7 @@ render:
   resolution: [640, 480]             # default for cameras without their own resolution
   samples: 64
   device: auto                       # GPU if available, else CPU
+  # sensor_noise: [1, 3]            # recommended for detection: camera-like noise (+2.7 AP in the T-LESS study)
 
 output:
   formats: [coco, yolo]

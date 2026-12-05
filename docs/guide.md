@@ -112,6 +112,10 @@ Generation is resumable. If you run the same command again, it skips every frame
 
 With `--events-json`, each line is a JSON object with a `type` field, for example `backend`, `assets_ready`, `layout_done`, `render_start`, `image_done`, `finished_shard`, `finished`, or `error` with a `message`.
 
+### assets
+
+`synth assets fetch | status | path` manages the free CC0 starter pack of table textures and HDRIs; see [Textures and HDRIs](#textures-and-hdris).
+
 ### finalize
 
 `synth finalize` rebuilds `annotations/coco.json`, `frames.jsonl`, `stats.json`, the masks, depth PNGs and YOLO labels from every frame present in the output folder (COCO and YOLO only if listed in `output.formats`). Pass `--out` if the frames were generated with `--out`.
@@ -123,15 +127,15 @@ A spec is a YAML file. Relative paths resolve against the spec file's folder. Ra
 | Section | Key fields |
 |---|---|
 | top level | `name`, `seed`, `num_frames` (every camera renders every frame), `output_dir` (default `datasets/<name>`), `backend` (default `blender`) |
-| `objects[]` | Labelled objects. `name`, `category` (class label), `source` (`{primitive: box\|cylinder\|sphere\|cone\|capsule\|torus}` or `{file, up_axis, unit_scale}`), `count` [min,max] per frame, `size` (longest side in metres; omit to keep a file's size), `material` (`keep` \| `random`) |
+| `objects[]` | Labelled objects. `name`, `category` (class label), `source` (`{primitive: box\|cylinder\|sphere\|cone\|capsule\|torus}` or `{file, up_axis, unit_scale}`), `count` [min,max] per frame, `size` (longest side in metres; omit to keep a file's size), `material` (`keep` \| `random` \| ranges: `hue`, `saturation`, `value`, `roughness`, `metallic`) |
 | `distractors` | Unlabelled clutter. `count`, `primitives`, `asset_dir` (+ `asset_up_axis`, `asset_unit_scale`), `size`, `aspect_jitter` |
-| `workspace` | `type` (`table` \| `bin`), `spawn_area` (x, y metres), `bin` (`inner_size`, `wall_height`, `wall_thickness`), `surface` (`texture_dir`, `color_value`, `tile_size`, `roughness`) |
+| `workspace` | `type` (`table` \| `bin`), `spawn_area` (x, y metres), `bin` (`inner_size`, `wall_height`, `wall_thickness`), `surface` (`texture_dir` (a folder, or `"@starter"` for the free pack), `color_value`, `tile_size`, `roughness`) |
 | `physics` | `mode` (`drop` = MuJoCo fall-and-settle \| `place` = no simulation), `settle_time_s`, `drop_height`, `collision` (`auto` \| `hull` \| `decompose`), `max_convex_parts` |
 | `randomization` | `views_per_scene` (frames rendered from each physics scene), `per_view` (which of `lighting`, `environment`, `surface`, `materials` change every view; cameras always do) |
 | `cameras[]` | Shared: `name`, `resolution`, `fov_deg` (horizontal), `intrinsics` (`fx fy cx cy`, overrides `fov_deg`; requires `resolution`). `type: fixed`: `position`, `look_at`, `position_jitter`, `look_at_jitter`, `roll_jitter_deg`. `type: wrist`: `distance`, `approach_cone_deg`, `target_jitter` |
 | `lighting` | Area lights: `count`, `irradiance` (total W/m² at the workspace; light powers are derived from it), `distance`, `elevation_deg`, `size`, `temperature_k` |
-| `environment` | `hdri_dir`, `strength`, `color_value` (plain background when there is no HDRI) |
-| `render` | `resolution` (default for cameras), `samples`, `denoise`, `device` (`auto` \| `cpu` \| `gpu`), `gpu_backend` (`auto` \| `OPTIX` \| `CUDA` \| `HIP` \| `ONEAPI` \| `METAL`) |
+| `environment` | `hdri_dir` (a folder, or `"@starter"`), `strength`, `color_value` (plain background when there is no HDRI) |
+| `render` | `resolution` (default for cameras), `samples`, `denoise`, `device` (`auto` \| `cpu` \| `gpu`), `gpu_backend` (`auto` \| `OPTIX` \| `CUDA` \| `HIP` \| `ONEAPI` \| `METAL`), `sensor_noise` (Gaussian pixel noise std in 8-bit grey levels [min, max] per image, added after rendering; default 0) |
 | `output` | `formats` (`coco`, `yolo`, `bop`; see [bop.md](bop.md)), `min_visible_pixels` (smaller instances get no annotation), `min_visible_objects` (the camera pose is resampled until this many targets are in view) |
 
 Object names and camera names must be unique. A primitive object without `size` defaults to 0.05-0.1 m.
@@ -213,6 +217,13 @@ objects:
 - Any format is converted once into a canonical glTF: metres, Z up, origin at the bounding-box centre. Results are cached in `<output>/_assets`.
 - If you omit `size`, the real size is kept (correct for CAD parts). If you set it, the longest side is rescaled.
 - `material: keep` uses the file's own materials and textures. `random` assigns a random colour, which is useful for STL.
+- For parts that all share one material family, give ranges instead, so every instance gets a different shade of the right kind of material. Grey-white plastic:
+
+  ```yaml
+  material: {saturation: [0, 0.08], value: [0.55, 0.9], roughness: [0.3, 0.8]}
+  ```
+
+  `hue`, `saturation` and `value` are 0-1 (HSV). Unset fields cover the full range, non-metallic.
 - **Clutter meshes**: set `distractors.asset_dir` to a folder of meshes. All of them share `asset_up_axis` and `asset_unit_scale`.
 
 ### From a photo (image-to-3D)
@@ -232,7 +243,34 @@ synth image-to-3d photo.jpg --mask mask.png --size 0.08
 
 ### Textures and HDRIs
 
-Point `workspace.surface.texture_dir` at a folder of images (`.png .jpg .jpeg .tif .tiff .exr .hdr`) and `environment.hdri_dir` at a folder of `.hdr`/`.exr` maps. Subfolders are searched too. Poly Haven (CC0) is a good source for both.
+Textured tables and HDRI lighting matter a lot for real-world accuracy. In our [T-LESS study](../experiments/tless/README.md) they raised the score of models trained on synthetic data alone by 8-21 box AP. Use them unless you have a reason not to.
+
+**No texture library? Use the starter pack.** It is the free (CC0) set of 40 surface textures and 20 HDRIs used in that study, from [Poly Haven](https://polyhaven.com). Download it once (about 145 MB, into `~/.cache/synthesizer/starter`; set `SYNTH_STARTER_DIR` to change that):
+
+```bash
+synth assets fetch     # download what is missing; safe to re-run
+synth assets status    # how many files are there
+```
+
+Then refer to it with the `@starter` keyword:
+
+```yaml
+workspace:
+  surface: {texture_dir: "@starter"}
+environment:
+  hdri_dir: "@starter"
+  strength: [0.3, 1.5]
+```
+
+Asset content powered by Poly Haven. The files are CC0, so datasets you render with them carry no licence conditions from the pack.
+
+**Your own library:** point `workspace.surface.texture_dir` at a folder of images (`.png .jpg .jpeg .tif .tiff .exr .hdr`) and `environment.hdri_dir` at a folder of `.hdr`/`.exr` maps. Subfolders are searched too. Photos of your real cell's table, floor and walls are the best possible textures. Other CC0 sources: [ambientCG](https://ambientcg.com) for textures, Poly Haven for more HDRIs.
+
+### Sensor noise
+
+Renders are cleaner than camera images. `render.sensor_noise: [1, 3]` adds Gaussian noise with a standard deviation drawn per image from that range, in 8-bit grey levels, after rendering and denoising. Labels are unaffected. Industrial cameras are typically around 1-3.
+
+In the T-LESS ablations (`experiments/tless/ablation.md`), `[1, 3]` raised real-image box AP by 2.7 over the same spec without noise, and denser piles (about 40% more parts per image) by 3.1. Both are cheap; use them for detection and segmentation data.
 
 ### Matching a real camera
 

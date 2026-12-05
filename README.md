@@ -32,6 +32,7 @@ synth devices               # check Blender and GPU
 
 ```bash
 synth init bin_picking                 # copy an example spec
+synth assets fetch                     # optional: free CC0 textures + HDRIs (~145 MB)
 synth preview bin_picking.yaml         # quick labelled preview
 synth generate bin_picking.yaml        # full dataset in datasets/bin_picking_demo
 ```

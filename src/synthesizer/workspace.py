@@ -23,6 +23,7 @@ from pathlib import Path
 import yaml
 from pydantic import ValidationError
 
+from . import starter_pack
 from .spec import DatasetSpec, FileSource, check_files, resolve_paths
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
@@ -58,7 +59,7 @@ class Workspace:
 
     def readable(self, path: str | Path) -> Path:
         p = self._absolute(path)
-        if any(self._within(p, b) for b in [self.root, *self.read_dirs]):
+        if any(self._within(p, b) for b in [self.root, *self.read_dirs, starter_pack.cache_dir().resolve()]):
             return p
         raise WorkspaceError(
             f"{p} is outside the workspace ({self.root}) and the read-only folders "

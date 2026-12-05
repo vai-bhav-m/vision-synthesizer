@@ -46,6 +46,7 @@ from .spec import (
 MAX_FRAME_TRIES = 10
 MAX_CAMERA_TRIES = 20
 _LOOK_STREAM = 7_919  # separates the per-scene look stream from the physics stream
+_SENSOR_STREAM = 7_927  # per-view sensor noise (only drawn when render.sensor_noise is set)
 
 
 def _u(rng: np.random.Generator, r) -> float:
@@ -68,6 +69,25 @@ def _random_material(rng) -> dict:
         "roughness": round(_u(rng, (0.15, 0.9)), 3),
         "metallic": round(float(rng.choice([0.0, 0.0, 0.0, _u(rng, (0.5, 1.0))])), 3),
     }
+
+
+def _range_material(rng, m: dict) -> dict:
+    rgb = colorsys.hsv_to_rgb(_u(rng, m["hue"]) % 1.0, _u(rng, m["saturation"]), _u(rng, m["value"]))
+    return {
+        "mode": "random",
+        "base_color": [round(c, 4) for c in rgb],
+        "roughness": round(_u(rng, m["roughness"]), 3),
+        "metallic": round(_u(rng, m["metallic"]), 3),
+    }
+
+
+def _material_slot(material) -> dict | None:
+    """Scene-level material placeholder; _materials turns it into a concrete look."""
+    if material == "random":
+        return None
+    if material == "keep":
+        return {"mode": "keep"}
+    return {"mode": "range", **material.model_dump()}
 
 
 class LayoutSampler:
@@ -109,7 +129,7 @@ class LayoutSampler:
                     "asset": info.name,
                     "category": o.category,
                     "scale": [s, s, s],
-                    "material": None if o.material == "random" else {"mode": "keep"},
+                    "material": _material_slot(o.material),
                     "_info": info,
                 })
                 next_id += 1
@@ -279,6 +299,8 @@ class LayoutSampler:
         for o in objs:
             if o["material"] is None or o["material"].get("mode") == "random":
                 o["material"] = _random_material(rng)
+            elif o["material"].get("mode") == "range":
+                o["material"] = _range_material(rng, o["material"])
 
     # ------------------------------------------------------------------ scene
     def _scene(self, scene: int) -> list[dict]:
@@ -329,7 +351,7 @@ class LayoutSampler:
         for o in objs:
             o.pop("_info", None)
             o["pose"] = np.asarray(o["pose"]).round(8).tolist()
-        return {
+        out = {
             "index": index,
             "scene": scene,
             "view": view,
@@ -339,6 +361,11 @@ class LayoutSampler:
             "environment": looks["environment"],
             "surface": looks["surface"],
         }
+        noise = self.spec.render.sensor_noise
+        if noise[1] > 0:  # own stream: specs without noise sample exactly as before
+            rng = np.random.default_rng([self.spec.seed, scene, view, _SENSOR_STREAM])
+            out["sensor"] = {"noise_sigma": round(_u(rng, noise), 3), "seed": int(rng.integers(2**31))}
+        return out
 
 
 def asset_paths(assets: AssetSet) -> dict[str, str]:

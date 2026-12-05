@@ -1,4 +1,4 @@
-"""Command line: ``synth init | validate | preview | estimate | generate | finalize | image-to-3d | chat | ui | devices | schema | mcp``."""
+"""Command line: ``synth init | validate | preview | estimate | generate | finalize | assets | image-to-3d | chat | ui | devices | schema | mcp``."""
 
 from __future__ import annotations
 
@@ -245,6 +245,31 @@ def cmd_devices(args) -> None:
                 print("  GPU: none usable (rendering will use the CPU)")
 
 
+def cmd_assets(args) -> None:
+    from . import starter_pack as sp
+
+    if args.action == "path":
+        print(f"textures: {sp.textures_dir()}\nhdris:    {sp.hdris_dir()}")
+        return
+    missing = sp.missing()
+    total = len(sp.plan())
+    if args.action == "status":
+        print(f"starter pack: {total - len(missing)}/{total} files in {sp.cache_dir()}")
+        if missing:
+            print("run `synth assets fetch` to download the rest (~145 MB, CC0, from Poly Haven)")
+        return
+    if not missing:
+        print(f"starter pack already complete in {sp.cache_dir()}")
+    else:
+        print(f"downloading {len(missing)} files (~145 MB for the full pack) to {sp.cache_dir()}")
+        try:
+            sp.fetch()
+        except Exception as e:  # network errors: report, keep what was fetched
+            sys.exit(f"download stopped: {e}\nrun `synth assets fetch` again to resume")
+    print(sp.CREDIT)
+    print('use it in a spec with  workspace.surface.texture_dir: "@starter"  and  environment.hdri_dir: "@starter"')
+
+
 def cmd_schema(args) -> None:
     print(json.dumps(json_schema(), indent=2))
 
@@ -336,6 +361,11 @@ def main(argv: list[str] | None = None) -> None:
     m.add_argument("--read-dir", action="append",
                    help="extra read-only folder for assets (repeatable)")
     m.set_defaults(func=cmd_mcp)
+
+    a = sub.add_parser("assets", help="free CC0 starter pack of table textures and HDRIs (Poly Haven)")
+    a.add_argument("action", choices=["fetch", "status", "path"],
+                   help="fetch = download what is missing; status = what is there; path = where it lives")
+    a.set_defaults(func=cmd_assets)
 
     s = sub.add_parser("schema", help="print the spec JSON schema")
     s.set_defaults(func=cmd_schema)

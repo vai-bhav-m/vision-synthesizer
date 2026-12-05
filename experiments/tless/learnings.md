@@ -185,16 +185,39 @@ lighting (same layouts, parts, cameras):
   spec already supports them (`workspace.surface.texture_dir`, `environment.hdri_dir`);
   the gap is that a new user has to find and download a texture library first.
 
-## Next experiments (on `real_val`, synthetic only, one change at a time)
+### 11. Generator ablations: denser piles and sensor noise help; dimmer light and grey parts do not
+YOLO11s-seg, 3,000 synthetic images each, no real images in training, scored on `real_val`
+(3,328 real images from the train scenes; the test scenes untouched). Two seeds; ± is half
+the spread between seeds. The base is the first 3,000 images of the textured set; each
+variant changes exactly one thing. Generated table: [ablation.md](ablation.md).
 
-1. **Clutter density:** objects per scene and spawn area raised toward BlenderProc's
-   15 instances per image (observation 10).
-2. **Lighting level:** lower irradiance and HDRI strength (images are 1.5× brighter than
-   real; observation 9).
-3. **Part material:** grey-white plastic with varied roughness vs random colours
-   (needs a material range option; observation 7).
-4. **Sensor noise:** a `render.noise` option (observation 7).
-5. **Distractor meshes** instead of primitives; **views per scene** 1 vs 5
-   (observation 1).
+| variant | change | instances / image | box AP | Δ vs base | mask AP |
+|---|---|---|---|---|---|
+| base | textured spec | 6.8 | 41.4 ± 0.7 | – | 36.5 |
+| **dense** | every part count `[0, 1]` → `[0, 2]` | 9.5 | **44.4 ± 0.0** | **+3.1** | 39.6 |
+| dim | irradiance and HDRI strength about halved | 6.8 | 39.8 ± 0.5 | −1.5 | 35.2 |
+| grey | grey-white plastic range instead of random colours | 6.8 | 39.9 ± 2.0 | −1.4 | 35.6 |
+| **noise** | `render.sensor_noise: [1, 3]` | 6.8 | **44.0 ± 0.6** | **+2.7** | 39.1 |
 
-Also pending: 3-seed repeats of the headline arms.
+- **Denser piles: +3.1, both seeds above both base seeds** (44.4 / 44.5 vs 42.1 / 40.7).
+  Large-object AP rises most (58.5 → 63.6), consistent with more partial occlusion during
+  training. Instances per image went from 6.8 to 9.5, still below BlenderProc's ~15, so
+  denser still is worth trying.
+- **Sensor noise: +2.7, both seeds above both base seeds** (44.6 / 43.4). It costs nothing
+  at render time and closes the noise gap from observation 7 (renders 0.5 vs real 1.8).
+- **Dimmer lighting: −1.5.** Matching mean brightness did not help; both seeds sit at or
+  below the weaker base seed. Bright, varied lighting is not the problem it looked like in
+  observation 9.
+- **Grey-white parts: −1.4 with a 4-point seed spread** (37.9 / 41.9): no evidence either
+  way. Random colours stay the default; they may act as useful augmentation.
+- **Decision:** recommend `sensor_noise: [1, 3]` and higher part counts in the templates and
+  guide. Not yet confirmed on the test scenes (protocol step 4).
+
+## Next experiments
+
+1. **Combine dense + noise** on `real_val`, and push density further (count `[0, 3]`,
+   toward 15 instances per image) to see if the gains add up.
+2. **Confirm once** on the test scenes: 10k images with the chosen spec, all three models,
+   reported as a separate "tuned on real_val" row.
+3. **Distractor meshes** instead of primitives; **views per scene** 1 vs 5 (observation 1).
+4. 3-seed repeats of the headline arms.

@@ -387,6 +387,26 @@ def render_rgb(scene, path):
     bpy.ops.render.render(write_still=True)
 
 
+def add_sensor_noise(path, sigma, seed):
+    """Add Gaussian noise (std in 8-bit grey levels) to a saved 8-bit PNG, in place."""
+    path = str(Path(path).resolve())
+    img = bpy.data.images.load(path, check_existing=False)
+    try:
+        w, h = img.size
+        px = np.empty(w * h * img.channels, np.float32)
+        img.pixels.foreach_get(px)
+        px = px.reshape(h, w, img.channels)
+        rng = np.random.default_rng(seed)
+        rgb = np.rint(px[..., :3] * 255) + rng.normal(0.0, sigma, (h, w, 3))
+        px[..., :3] = np.clip(np.rint(rgb), 0, 255) / 255
+        img.pixels.foreach_set(px.ravel())
+        img.filepath_raw = path
+        img.file_format = "PNG"
+        img.save()
+    finally:
+        bpy.data.images.remove(img)
+
+
 # --------------------------------------------------------------------- main
 def setup(render_cfg):
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -423,13 +443,16 @@ def run_render(job):
     for frame in job["frames"]:
         layout = json.loads(Path(frame["layout"]).read_text())
         rig.apply(layout)
-        for cam in layout["cameras"]:
+        for cam_i, cam in enumerate(layout["cameras"]):
             out = frame["outputs"][cam["name"]]
             t0 = time.time()
             rig.set_camera(cam)
             scene.cycles.seed = frame["index"]
             ids, depth = render_id_pass(scene, id_material, exr_path)
             render_rgb(scene, out["image"])
+            if layout.get("sensor", {}).get("noise_sigma", 0) > 0:
+                add_sensor_noise(out["image"], layout["sensor"]["noise_sigma"],
+                                 layout["sensor"]["seed"] + cam_i)
             np.savez_compressed(out["raw"], ids=ids, depth=depth)
             done += 1
             emit(type="image_done", frame=frame["index"], camera=cam["name"],

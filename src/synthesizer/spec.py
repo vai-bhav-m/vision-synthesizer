@@ -23,11 +23,14 @@ from pydantic import (
     model_validator,
 )
 
+from . import starter_pack
+
 PRIMITIVE_SHAPES = ("box", "cylinder", "sphere", "cone", "capsule", "torus")
 PrimitiveShape = Literal["box", "cylinder", "sphere", "cone", "capsule", "torus"]
 MESH_SUFFIXES = (".glb", ".gltf", ".obj", ".stl", ".ply", ".off")
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".exr", ".hdr")
 HDRI_SUFFIXES = (".hdr", ".exr")
+STARTER = "@starter"  # texture_dir / hdri_dir keyword: the free CC0 starter pack
 
 
 # ---------------------------------------------------------------- range types
@@ -76,6 +79,20 @@ class FileSource(_Base):
 Source = Union[PrimitiveSource, FileSource]
 
 
+class MaterialRange(_Base):
+    """A random material per instance, drawn from these ranges.
+
+    Narrow ranges describe a real material family, e.g. grey-white plastic:
+    ``{saturation: [0, 0.08], value: [0.55, 0.9], roughness: [0.3, 0.8]}``.
+    """
+
+    hue: FloatRange = Field((0.0, 1.0), description="Colour hue, 0-1 (0 = red, 0.33 = green, 0.67 = blue).")
+    saturation: FloatRange = Field((0.0, 1.0), description="0 = grey, 1 = fully saturated.")
+    value: FloatRange = Field((0.1, 0.95), description="Brightness, 0 = black, 1 = white.")
+    roughness: FloatRange = (0.15, 0.9)
+    metallic: FloatRange = (0.0, 0.0)
+
+
 class ObjectSpec(_Base):
     """An object of interest: it gets labels."""
 
@@ -87,8 +104,10 @@ class ObjectSpec(_Base):
         None,
         description="Longest dimension in metres [min, max]. None keeps the file's size.",
     )
-    material: Literal["keep", "random"] = Field(
-        "keep", description="keep = the asset's own materials; random = random colour."
+    material: Literal["keep", "random"] | MaterialRange = Field(
+        "keep",
+        description="keep = the asset's own materials; random = any colour; or ranges "
+        "(hue, saturation, value, roughness, metallic) for a material family.",
     )
 
     @model_validator(mode="after")
@@ -120,7 +139,9 @@ class BinSpec(_Base):
 
 
 class SurfaceSpec(_Base):
-    texture_dir: Path | None = Field(None, description="Images for the table surface.")
+    texture_dir: Path | None = Field(
+        None, description="Images for the table surface; '@starter' = free CC0 pack (`synth assets fetch`)."
+    )
     color_value: FloatRange = Field((0.15, 0.9), description="Brightness of random colours.")
     tile_size: FloatRange = Field((0.3, 1.5), description="Texture tile size in metres.")
     roughness: FloatRange = (0.3, 0.9)
@@ -216,7 +237,9 @@ class LightingSpec(_Base):
 
 
 class EnvironmentSpec(_Base):
-    hdri_dir: Path | None = Field(None, description="Folder of .hdr/.exr environment maps.")
+    hdri_dir: Path | None = Field(
+        None, description="Folder of .hdr/.exr environment maps; '@starter' = free CC0 pack (`synth assets fetch`)."
+    )
     strength: FloatRange = (0.05, 0.5)
     color_value: FloatRange = Field(
         (0.05, 0.35), description="Brightness of a plain background when no HDRI is used."
@@ -231,6 +254,11 @@ class RenderSpec(_Base):
         "auto", description="auto = GPU if one is found, else CPU."
     )
     gpu_backend: Literal["auto", "OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"] = "auto"
+    sensor_noise: FloatRange = Field(
+        (0.0, 0.0),
+        description="Gaussian pixel noise added after rendering, std in 8-bit grey levels "
+        "[min, max] per image (real industrial cameras: about 1-3). 0 = clean renders.",
+    )
 
 
 class OutputSpec(_Base):
@@ -330,9 +358,11 @@ class DatasetSpec(_Base):
 
 
 # -------------------------------------------------------------------- loading
-def _resolve(base: Path, p: Path | None) -> Path | None:
+def _resolve(base: Path, p: Path | None, starter: Path | None = None) -> Path | None:
     if p is None:
         return None
+    if starter is not None and str(p) == STARTER:
+        return starter
     p = p.expanduser()
     return p if p.is_absolute() else (base / p).resolve()
 
@@ -344,8 +374,9 @@ def resolve_paths(spec: DatasetSpec, base: Path) -> DatasetSpec:
         if isinstance(o.source, FileSource):
             o.source.file = _resolve(base, o.source.file)  # type: ignore[assignment]
     spec.distractors.asset_dir = _resolve(base, spec.distractors.asset_dir)
-    spec.workspace.surface.texture_dir = _resolve(base, spec.workspace.surface.texture_dir)
-    spec.environment.hdri_dir = _resolve(base, spec.environment.hdri_dir)
+    spec.workspace.surface.texture_dir = _resolve(
+        base, spec.workspace.surface.texture_dir, starter_pack.textures_dir())
+    spec.environment.hdri_dir = _resolve(base, spec.environment.hdri_dir, starter_pack.hdris_dir())
     return spec
 
 
@@ -365,7 +396,10 @@ def check_files(spec: DatasetSpec) -> list[str]:
         ("environment.hdri_dir", spec.environment.hdri_dir, HDRI_SUFFIXES),
     ):
         if d is not None and not list_files(d, suffixes):
-            problems.append(f"{label}: no {'/'.join(suffixes)} files in {d}")
+            hint = ""
+            if d in (starter_pack.textures_dir(), starter_pack.hdris_dir()):
+                hint = " (the free starter pack is not downloaded yet: run `synth assets fetch`)"
+            problems.append(f"{label}: no {'/'.join(suffixes)} files in {d}{hint}")
     return problems
 
 
