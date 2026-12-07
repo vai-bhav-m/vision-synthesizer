@@ -65,7 +65,8 @@ Living to-do list for Synthesizer. Tick items as they land; add new ideas under 
 
 - [x] T-LESS study ([experiments/tless](experiments/tless/README.md)): Synthesizer vs real vs BlenderProc for YOLO11-seg, Mask R-CNN R50 and DINOv2 ViT-S (one seed)
 - [x] Generator ablations on the real validation split: clutter density (+3.1 AP), sensor noise (+2.7), lighting level and part material range (no gain) ([ablation.md](experiments/tless/ablation.md))
-- [ ] Combine dense + noise, push density toward 15 parts per image, then confirm on the test scenes
+- [x] Combine dense + noise (+5.2 AP together); denser than `[0, 2]` gives no further gain
+- [ ] Confirm the tuned spec (textures + count `[0, 2]` + sensor noise) on the test scenes, 10k images, all three models
 - [x] Make textured surfaces and HDRIs easy defaults: `synth assets fetch` + `"@starter"` (CC0, Poly Haven)
 - [ ] Repeat headline arms with 3 seeds
 - [ ] Same protocol on a customer part with a small labelled real set

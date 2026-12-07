@@ -213,11 +213,29 @@ variant changes exactly one thing. Generated table: [ablation.md](ablation.md).
 - **Decision:** recommend `sensor_noise: [1, 3]` and higher part counts in the templates and
   guide. Not yet confirmed on the test scenes (protocol step 4).
 
+### 12. Dense + noise add up; denser still does not help
+Same protocol as observation 11 (3k synthetic, YOLO11s-seg, 2 seeds, `real_val`).
+`densenoise` uses the same layouts as `dense`, so its gain over `dense` is the noise alone.
+
+| variant | instances / image | box AP | Δ vs base | mask AP |
+|---|---|---|---|---|
+| base | 6.8 | 41.4 ± 0.7 | – | 36.5 |
+| dense | 9.5 | 44.4 ± 0.0 | +3.1 | 39.6 |
+| noise | 6.8 | 44.0 ± 0.6 | +2.7 | 39.1 |
+| **dense + noise** (count `[0, 2]`) | 9.5 | **46.5 ± 0.3** | **+5.2** | **42.3** |
+| dense3 + noise (count `[0, 3]`) | 11.3 | 46.4 ± 0.5 | +5.1 | 41.6 |
+
+- **The two gains nearly add up:** +5.2 combined vs +3.1 and +2.7 alone. Noise still adds
+  +2.1 on top of the identical dense layouts, so they fix different things.
+- **More parts than `[0, 2]` gives nothing more** (46.4 vs 46.5; 11.3 vs 9.5 instances per
+  image). Density beyond this needs another route (e.g. a smaller spawn area or more views of
+  crowded piles) and is not a priority.
+- **Decision:** the tuned spec is the textured spec + part count `[0, 2]` +
+  `sensor_noise: [1, 3]`. Next is the one-time confirmation on the test scenes.
+
 ## Next experiments
 
-1. **Combine dense + noise** on `real_val`, and push density further (count `[0, 3]`,
-   toward 15 instances per image) to see if the gains add up.
-2. **Confirm once** on the test scenes: 10k images with the chosen spec, all three models,
-   reported as a separate "tuned on real_val" row.
-3. **Distractor meshes** instead of primitives; **views per scene** 1 vs 5 (observation 1).
-4. 3-seed repeats of the headline arms.
+1. **Confirm once** on the test scenes: 10k images of the tuned spec, all three models,
+   synthetic only and + 200 real, reported as a separate "tuned on real_val" row.
+2. **Distractor meshes** instead of primitives; **views per scene** 1 vs 5 (observation 1).
+3. 3-seed repeats of the headline arms.

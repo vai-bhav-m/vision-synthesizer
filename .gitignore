@@ -6,3 +6,6 @@ __pycache__/
 dist/
 build/
 output/
+
+# downloaded model weights (AGPL; fetched on demand)
+*.pt

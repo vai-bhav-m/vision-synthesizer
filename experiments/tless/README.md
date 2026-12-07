@@ -150,7 +150,8 @@ Observations, one seed each:
 - **Generator ablations (validation split, synthetic only, 2 seeds).** Against the
   textured base (41.4 box AP), denser piles give **+3.1** and sensor noise **+2.7**, both
   beyond the seed spread; dimmer lighting (−1.5) and grey-white part colours (−1.4, noisy)
-  do not help. See [ablation.md](ablation.md) and [learnings.md](learnings.md#11-generator-ablations-denser-piles-and-sensor-noise-help-dimmer-light-and-grey-parts-do-not).
+  do not help. Combined, dense + noise gives **+5.2** (46.5 box AP); going denser still
+  (11 parts per image) adds nothing. See [ablation.md](ablation.md) and [learnings.md](learnings.md#11-generator-ablations-denser-piles-and-sensor-noise-help-dimmer-light-and-grey-parts-do-not).
 
 ## Learning from the results
 
