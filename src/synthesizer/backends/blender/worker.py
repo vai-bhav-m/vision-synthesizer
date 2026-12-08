@@ -9,14 +9,18 @@ makes no random choices: every pose, colour and light comes from the layout
 files written by the host.
 
 For each camera it renders two passes:
-  1. a one-sample "ID pass" in which every object emits (instance_id, depth),
-     saved as float EXR, giving exact instance masks and depth with no
-     anti-aliasing and no compositor dependency;
+  1. a one-sample "ID pass" with a tiny pixel filter: every material also writes
+     (instance_id, view depth) to two shader AOVs, saved as an uncompressed float
+     multilayer EXR and parsed with numpy, giving exact instance masks and depth
+     with no anti-aliasing and no compositor dependency;
   2. the normal path-traced RGB image.
+Both passes use the same materials, so Cycles keeps its synced scene between them
+(a material override would rebuild all geometry twice per image).
 """
 
 import json
 import math
+import struct
 import sys
 import time
 import traceback
@@ -29,6 +33,7 @@ from mathutils import Matrix, Vector
 GPU_BACKENDS = ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL")
 GROUND_SIZE = 20.0
 ID_PROP = "synth_id"
+AOV_ID, AOV_DEPTH = "synth_id", "synth_depth"
 CV_TO_BLENDER = Matrix.Diagonal((1.0, -1.0, -1.0, 1.0))
 
 
@@ -109,27 +114,99 @@ def set_principled(mat, color, roughness, metallic):
     bsdf.inputs["Metallic"].default_value = metallic
 
 
-def make_id_material():
-    """Emits (instance_id, view depth, 0): read back from a float EXR."""
-    mat = bpy.data.materials.new("synth_id_pass")
+def add_id_outputs(mat):
+    """Give a material the two AOV outputs the ID pass reads; shading is untouched."""
     if not mat.node_tree:
         mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
-    nodes.clear()
+    if nodes.get(AOV_ID):
+        return
     attr = nodes.new("ShaderNodeAttribute")
     attr.attribute_type = "OBJECT"
     attr.attribute_name = ID_PROP
     fac = next(o for o in attr.outputs if o.name in ("Fac", "Factor"))
     cam = nodes.new("ShaderNodeCameraData")
-    combine = nodes.new("ShaderNodeCombineXYZ")
-    emission = nodes.new("ShaderNodeEmission")
-    emission.inputs["Strength"].default_value = 1.0
-    out = nodes.new("ShaderNodeOutputMaterial")
-    links.new(fac, combine.inputs[0])
-    links.new(cam.outputs["View Z Depth"], combine.inputs[1])
-    links.new(combine.outputs[0], emission.inputs["Color"])
-    links.new(emission.outputs[0], out.inputs["Surface"])
-    return mat
+    for name, socket in ((AOV_ID, fac), (AOV_DEPTH, cam.outputs["View Z Depth"])):
+        aov = nodes.new("ShaderNodeOutputAOV")
+        aov.name = name
+        aov.aov_name = name
+        links.new(socket, aov.inputs["Value"])
+
+
+def add_id_aovs(view_layer):
+    for name in (AOV_ID, AOV_DEPTH):
+        if name not in view_layer.aovs:
+            aov = view_layer.aovs.add()
+            aov.name, aov.type = name, "VALUE"
+
+
+def _exr_header(data, pos):
+    header = {}
+    while data[pos] != 0:
+        name_end = data.index(b"\0", pos)
+        type_end = data.index(b"\0", name_end + 1)
+        size = struct.unpack_from("<i", data, type_end + 1)[0]
+        header[data[pos:name_end].decode()] = data[type_end + 5:type_end + 5 + size]
+        pos = type_end + 5 + size
+    return header, pos + 1
+
+
+def _exr_channels(raw):
+    channels, i = [], 0
+    while raw[i] != 0:
+        end = raw.index(b"\0", i)
+        channels.append((raw[i:end].decode(), struct.unpack_from("<i", raw, end + 1)[0]))
+        i = end + 17  # name\0, pixel type, pLinear + 3 reserved, x/y sampling
+    return channels
+
+
+def read_exr(path, parts):
+    """Channels of an uncompressed 32-bit float scanline EXR, single- or multi-part
+    (Blender 5 writes multilayer files as one part per pass). Returns (h, w) arrays, top
+    row first. ``parts`` maps a key to a substring of exactly one channel name, e.g.
+    {"alpha": ".Combined.A"}. Anything else (compressed, tiled, deep, half) raises.
+    """
+    data = Path(path).read_bytes()
+    magic, version = struct.unpack_from("<ii", data, 0)
+    multipart = bool(version & 0x1000)
+    if magic != 20000630 or version & 0xA00:  # tiled or deep
+        raise RuntimeError(f"unsupported EXR {path}")
+    pos, headers = 8, []
+    while True:
+        header, pos = _exr_header(data, pos)
+        headers.append(header)
+        if not multipart or data[pos] == 0:
+            pos += multipart  # the empty header that ends the list
+            break
+    layout = []  # per part: (channels, w, h, y0, offsets)
+    for header in headers:
+        if header["compression"][0] != 0:
+            raise RuntimeError(f"EXR {path} is compressed")
+        channels = _exr_channels(header["channels"])
+        if any(ptype != 2 for _, ptype in channels):
+            raise RuntimeError(f"EXR {path} has non-float channels")
+        x0, y0, x1, y1 = struct.unpack("<iiii", header["dataWindow"])
+        w, h = x1 - x0 + 1, y1 - y0 + 1
+        offsets = np.frombuffer(data, "<u8", h, pos)  # uncompressed: one scanline per chunk
+        pos += 8 * h
+        layout.append((channels, w, h, y0, offsets))
+    out = {}
+    for key, part in parts.items():
+        hits = [(p, c) for p, (chans, *_) in enumerate(layout) for c, (name, _) in enumerate(chans)
+                if part in name]
+        if len(hits) != 1:
+            names = [name for chans, *_ in layout for name, _ in chans]
+            raise RuntimeError(f"EXR {path}: no unique channel matching {part}: {names}")
+        p, c = hits[0]
+        chans, w, h, y0, offsets = layout[p]
+        img = np.empty((h, w), np.float32)
+        skip = 4 * multipart  # multipart chunks start with their part number
+        for off in offsets:
+            off = int(off) + skip
+            y = struct.unpack_from("<i", data, off)[0] - y0
+            img[y] = np.frombuffer(data, "<f4", w, off + 8 + 4 * w * c)
+        out[key] = img
+    return out
 
 
 # ------------------------------------------------------------------- assets
@@ -348,37 +425,30 @@ class Overrides:
             setattr(obj, attr, value)
 
 
-def render_id_pass(scene, id_material, exr_path):
+def render_id_pass(scene, exr_path):
     img = scene.render.image_settings
-    items = [
-        (img, "file_format", "OPEN_EXR"),
+    if hasattr(img, "media_type"):  # Blender >= 5: multilayer EXR is its own media type
+        fmt = [(img, "media_type", "MULTI_LAYER_IMAGE"), (img, "file_format", "OPEN_EXR_MULTILAYER")]
+    else:
+        fmt = [(img, "file_format", "OPEN_EXR_MULTILAYER")]
+    items = fmt + [
         (img, "color_mode", "RGBA"),
         (img, "color_depth", "32"),
+        (img, "exr_codec", "NONE"),
         (scene.cycles, "samples", 1),
         (scene.cycles, "use_adaptive_sampling", False),
         (scene.cycles, "use_denoising", False),
         (scene.cycles, "max_bounces", 0),
         (scene.cycles, "filter_width", 0.01),
         (scene.render, "film_transparent", True),
-        (bpy.context.view_layer, "material_override", id_material),
     ]
     with Overrides(items):
         scene.render.filepath = exr_path
         bpy.ops.render.render(write_still=True)
-
-    image = bpy.data.images.load(exr_path, check_existing=False)
-    try:
-        image.colorspace_settings.name = "Non-Color"
-    except TypeError:
-        pass
-    w, h = image.size
-    px = np.empty(w * h * image.channels, dtype=np.float32)
-    image.pixels.foreach_get(px)
-    bpy.data.images.remove(image)
-    px = px.reshape(h, w, -1)[::-1]  # Blender stores rows bottom-up
-    hit = px[..., 3] > 0.5
-    ids = np.where(hit, np.rint(px[..., 0]), 0).clip(0, 65535).astype(np.uint16)
-    depth = np.where(hit, px[..., 1], 0.0).astype(np.float32)
+    px = read_exr(exr_path, {"alpha": ".Combined.A", "id": f".{AOV_ID}.", "depth": f".{AOV_DEPTH}."})
+    hit = px["alpha"] > 0.5
+    ids = np.where(hit, np.rint(px["id"]), 0).clip(0, 65535).astype(np.uint16)
+    depth = np.where(hit, px["depth"], 0.0).astype(np.float32)
     return ids, depth
 
 
@@ -420,6 +490,10 @@ def setup(render_cfg):
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
     except TypeError:
         pass
+    if device["device"] == "GPU" and hasattr(scene.cycles, "denoising_use_gpu"):
+        scene.cycles.denoising_use_gpu = True  # CPU denoising was ~1.1 s of a ~3.4 s image
+    # keep synced scene data between the ID and RGB renders and across frames
+    scene.render.use_persistent_data = True
     scene.render.resolution_percentage = 100
     try:  # plain sRGB tone curve, closer to a real camera than Blender's AgX
         scene.view_settings.view_transform = "Standard"
@@ -436,19 +510,21 @@ def run_render(job):
     emit(type="device", blender=bpy.app.version_string, **device)
     templates = {name: import_template(name, path) for name, path in job["assets"].items()}
     rig = SceneRig(scene, templates)
-    id_material = make_id_material()
+    add_id_aovs(bpy.context.view_layer)
     exr_path = str(Path(job["workdir"]) / "_id_pass.exr")
     total = sum(len(f["outputs"]) for f in job["frames"])
     done = 0
     for frame in job["frames"]:
         layout = json.loads(Path(frame["layout"]).read_text())
         rig.apply(layout)
+        for mat in bpy.data.materials:  # idempotent; covers materials created this frame
+            add_id_outputs(mat)
         for cam_i, cam in enumerate(layout["cameras"]):
             out = frame["outputs"][cam["name"]]
             t0 = time.time()
             rig.set_camera(cam)
             scene.cycles.seed = frame["index"]
-            ids, depth = render_id_pass(scene, id_material, exr_path)
+            ids, depth = render_id_pass(scene, exr_path)
             render_rgb(scene, out["image"])
             if layout.get("sensor", {}).get("noise_sigma", 0) > 0:
                 add_sensor_noise(out["image"], layout["sensor"]["noise_sigma"],
