@@ -152,6 +152,11 @@ Observations, one seed each:
   beyond the seed spread; dimmer lighting (−1.5) and grey-white part colours (−1.4, noisy)
   do not help. Combined, dense + noise gives **+5.2** (46.5 box AP); going denser still
   (11 parts per image) adds nothing. See [ablation.md](ablation.md) and [learnings.md](learnings.md#11-generator-ablations-denser-piles-and-sensor-noise-help-dimmer-light-and-grey-parts-do-not).
+- **Tuned spec on the test scenes (one seed; tuned on `real_val`, reported separately).**
+  10k images with dense + noise raise YOLO trained on synthetic data alone from 37.1 to
+  **47.5** box AP, 9.8 above BlenderProc. The gain did not carry over to Mask R-CNN
+  (R50 +1.2, ViT-S −1.1 alone; +0.3 and +2.6 with 200 real images), because the
+  ablations were screened with YOLO only. See [learnings.md](learnings.md#13-test-scene-confirmation-the-tuning-transferred-to-yolo-not-to-mask-r-cnn).
 
 ## Learning from the results
 
@@ -283,8 +288,9 @@ and `--eval-only` to re-score a finished run from its saved weights.
   instances split into several visible pieces lose the smaller ones. Mask R-CNN trains on
   the full masks.
 - **Matching the benchmark:** the Synthesizer spec was matched to the T-LESS camera and
-  parts by hand, as a user would for their own cell. No hyper-parameter search over spec
-  settings was run, and none was run against the test scenes.
+  parts by hand, as a user would for their own cell. The "tuned" rows then add two
+  settings chosen on `real_val` with YOLO (never on the test scenes); every other
+  Synthesizer row is untuned.
 - **Shared machine:** some runs shared the GPU with other services or with a render. That
   affects the `train min` column, not the metrics.
 

@@ -18,6 +18,7 @@ Living to-do list for Synthesizer. Tick items as they land; add new ideas under 
 - [ ] Push the branch to GitHub once the repo has a remote
 - [x] Check the `frame=camera` pose math against upstream code (fixed: non-unit quaternions) and unit-test it
 - [x] Blender rendering verified on an NVIDIA GPU (OptiX, RTX PRO 4000 Blackwell): ~4x faster than CPU, estimate within 3%
+- [x] Render ~3.5x faster per image (GPU denoising, persistent data, ID pass via shader AOVs instead of a material override; labels bit-identical)
 - [ ] Run the SAM 3D reference engine end to end on a GPU (needs gated weights; upstream asks for >= 32 GB VRAM and a cu121 stack without Blackwell kernels)
 - [ ] Segmentation in the image-to-3D server (SAM 3 text/point prompts) so users needn't supply masks
 - [ ] BOP: symmetries in models_info; faster amodal masks for dense meshes
@@ -66,7 +67,8 @@ Living to-do list for Synthesizer. Tick items as they land; add new ideas under 
 - [x] T-LESS study ([experiments/tless](experiments/tless/README.md)): Synthesizer vs real vs BlenderProc for YOLO11-seg, Mask R-CNN R50 and DINOv2 ViT-S (one seed)
 - [x] Generator ablations on the real validation split: clutter density (+3.1 AP), sensor noise (+2.7), lighting level and part material range (no gain) ([ablation.md](experiments/tless/ablation.md))
 - [x] Combine dense + noise (+5.2 AP together); denser than `[0, 2]` gives no further gain
-- [ ] Confirm the tuned spec (textures + count `[0, 2]` + sensor noise) on the test scenes, 10k images, all three models
+- [x] Confirm the tuned spec on the test scenes: YOLO 37.1 → 47.5 (synthetic only), Mask R-CNN roughly unchanged
+- [ ] Screen generator ablations with Mask R-CNN R50 as well as YOLO; 3 seeds of the tuned arms
 - [x] Make textured surfaces and HDRIs easy defaults: `synth assets fetch` + `"@starter"` (CC0, Poly Haven)
 - [ ] Repeat headline arms with 3 seeds
 - [ ] Same protocol on a customer part with a small labelled real set

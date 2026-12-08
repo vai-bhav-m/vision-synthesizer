@@ -270,7 +270,7 @@ Asset content powered by Poly Haven. The files are CC0, so datasets you render w
 
 Renders are cleaner than camera images. `render.sensor_noise: [1, 3]` adds Gaussian noise with a standard deviation drawn per image from that range, in 8-bit grey levels, after rendering and denoising. Labels are unaffected. Industrial cameras are typically around 1-3.
 
-In the T-LESS ablations (`experiments/tless/ablation.md`), `[1, 3]` raised real-image box AP by 2.7 over the same spec without noise, and denser piles (about 40% more parts per image) by 3.1. Both are cheap; use them for detection and segmentation data.
+In the T-LESS ablations (`experiments/tless/ablation.md`), `[1, 3]` raised real-image box AP by 2.7 over the same spec without noise, and denser piles (about 40% more parts per image) by 3.1. Both are cheap. On the T-LESS test scenes the two together lifted YOLO11s-seg trained on synthetic data alone from 37.1 to 47.5 box AP, but left Mask R-CNN roughly unchanged, so expect the gain to depend on the model.
 
 ### Matching a real camera
 

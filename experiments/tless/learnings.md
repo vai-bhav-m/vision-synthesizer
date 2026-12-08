@@ -233,9 +233,40 @@ Same protocol as observation 11 (3k synthetic, YOLO11s-seg, 2 seeds, `real_val`)
 - **Decision:** the tuned spec is the textured spec + part count `[0, 2]` +
   `sensor_noise: [1, 3]`. Next is the one-time confirmation on the test scenes.
 
+### 13. Test-scene confirmation: the tuning transferred to YOLO, not to Mask R-CNN
+10k images of the tuned spec (textured + part count `[0, 2]` + `sensor_noise: [1, 3]`),
+full protocol on the 13 test scenes, one seed. Box AP; Δ is against the untuned textured
+set, which differs only in those two settings.
+
+| | YOLO11s-seg | Mask R-CNN R50 | Mask R-CNN ViT-S |
+|---|---|---|---|
+| textured | 37.1 | 56.2 | 36.1 |
+| **tuned** | **47.5 (+10.4)** | 57.4 (+1.2) | 35.0 (−1.1) |
+| BlenderProc | 37.7 | 67.2 | 47.8 |
+| textured + 200 real | 40.3 | 66.0 | 48.6 |
+| **tuned + 200 real** | 42.3 (+2.0) | 66.3 (+0.3) | 51.2 (+2.6) |
+| BlenderProc + 200 real | 48.0 | 74.0 | 59.4 |
+
+- **YOLO, synthetic only: +10.4, and now 9.8 above BlenderProc** (47.5 vs 37.7). Recall
+  rises from 35 to 46%. The validation gain (+5.2 at 3k images) more than held up.
+- **Mask R-CNN barely moves** (+1.2 and −1.1 alone; +0.3 and +2.6 mixed). The tuning was
+  screened with YOLO only, and what YOLO needed (denser piles, noise) is not what limits
+  Mask R-CNN. For R50 the hoped-for effect of denser piles is absent: recall on parts
+  < 30% visible is 4.2% vs 5.3% before, and BlenderProc's 7.8%. Background predictions
+  are unchanged (45% vs 47%).
+- **YOLO tuned + 200 real (42.3) scores below tuned alone (47.5).** Every other model and
+  set gains from real images, so this needs repeat seeds before reading anything into it.
+- **Lesson for the iteration protocol:** screen generator changes with more than one model
+  family. A change chosen with one detector can be specific to it. ViT-S and R50 are now
+  the better guide to what is still missing, and their gap to BlenderProc (8–13 AP) is
+  about occlusion and background, as in observation 10.
+- **Decision:** keep dense + noise as the recommended settings (large gain for YOLO, no
+  harm elsewhere when mixed with real images), report the tuned rows separately from the
+  untuned results, and add a Mask R-CNN R50 screen to the ablation protocol.
+
 ## Next experiments
 
-1. **Confirm once** on the test scenes: 10k images of the tuned spec, all three models,
-   synthetic only and + 200 real, reported as a separate "tuned on real_val" row.
-2. **Distractor meshes** instead of primitives; **views per scene** 1 vs 5 (observation 1).
-3. 3-seed repeats of the headline arms.
+1. **3 seeds** of the tuned and textured arms (especially YOLO tuned + 200 real).
+2. **Screen with R50 too** on `real_val`: what closes the occlusion and background gap for
+   Mask R-CNN? Candidates: distractor meshes instead of primitives, views per scene 1 vs 5,
+   real-photo table textures.

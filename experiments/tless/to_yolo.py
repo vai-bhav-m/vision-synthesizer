@@ -23,6 +23,8 @@ ARMS = {
     "ours+real200": [("ours_10k", 1), ("real_200", 12)],
     "ourstex": [("ourstex_10k", 1)],
     "ourstex+real200": [("ourstex_10k", 1), ("real_200", 12)],
+    "tuned": [("tuned_10k", 1)],
+    "tuned+real200": [("tuned_10k", 1), ("real_200", 12)],
     "pbr": [("pbr_10k", 1)],
     "pbr+real200": [("pbr_10k", 1), ("real_200", 12)],
 }
