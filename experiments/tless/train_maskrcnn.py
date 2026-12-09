@@ -131,7 +131,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     parts = []
-    for name, k in ARMS[a.arm]:
+    for name, k in ARMS.get(a.arm, [(a.arm, 1)]):  # abl_* arms are a single set
         coco = json.loads((a.sets / f"{name}.json").read_text())
         parts += [CocoSet(coco, train=True)] * k
     data = torch.utils.data.ConcatDataset(parts)

@@ -264,9 +264,44 @@ set, which differs only in those two settings.
   harm elsewhere when mixed with real images), report the tuned rows separately from the
   untuned results, and add a Mask R-CNN R50 screen to the ablation protocol.
 
+### 14. R50 screen (seed 0): density helps both families, noise helps only YOLO
+Same 3,000-image variants as observations 11 and 12, now also scored with Mask R-CNN R50
+on `real_val` (box AP; one R50 seed so far, YOLO two):
+
+| variant | YOLO Δ | R50 Δ |
+|---|---|---|
+| dense | +3.1 | +1.3 |
+| noise | +2.7 | −0.1 |
+| dense + noise | +5.2 | +2.2 |
+| dense [0,3] + noise | +5.1 | +3.2 |
+| dim | −1.5 | −1.0 |
+| grey | −1.4 | −0.4 |
+
+R50 base is 55.2; 3,000 BlenderProc images score 60.4, so R50's val gap is 5.2 points.
+- **Denser piles are the one change that helps both families**, and R50 keeps gaining
+  from denser still ([0,3] per class), where YOLO had levelled off. This fits observation 5
+  (occlusion is where every model fails) and BlenderProc's 15 instances per image.
+- **Sensor noise is a YOLO-specific gain.** Keep it as an option, but it is not what makes
+  the data better for every model.
+- Dim light and grey parts hurt both: consistent, so drop them.
+- The R50 val gain for dense + noise (+2.2) matches its test gain (+1.2) in sign, so the
+  val screen does predict test for R50.
+
 ## Next experiments
 
-1. **3 seeds** of the tuned and textured arms (especially YOLO tuned + 200 real).
-2. **Screen with R50 too** on `real_val`: what closes the occlusion and background gap for
-   Mask R-CNN? Candidates: distractor meshes instead of primitives, views per scene 1 vs 5,
-   real-photo table textures.
+**Goal (when to stop iterating):** a generator change ships as a recommended default only
+if it gains on *every* model family, YOLO11s-seg and Mask R-CNN R50 on `real_val`, then
+YOLO, R50 and ViT-S on the test scenes over several seeds. A gain on one family alone can
+be a model quirk; a gain across all of them is a property of the data.
+
+**Round 3 (running):**
+1. **Seeds 1 and 2** on the test scenes (YOLO) for tuned, textured and BlenderProc, with and
+   without 200 real images. Settles the YOLO tuned + 200 real anomaly.
+2. **R50 screen** on `real_val` of every past variant (base, dense, noise, densenoise,
+   dense3noise, dim, grey), 2 seeds, plus 3,000 BlenderProc images as the reference point.
+3. **Two new variants**, screened with YOLO and R50: `views1` (one view per scene, so 5x more
+   distinct piles) and `greydn` (dense + noise with grey parts; grey did nothing for YOLO,
+   but BlenderProc's grey parts may be what R50 likes).
+
+Later candidates: distractor meshes instead of primitives, objects inside a textured box
+(BlenderProc's room), real-photo table textures.
