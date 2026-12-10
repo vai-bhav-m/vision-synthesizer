@@ -8,7 +8,7 @@ import json
 import statistics
 from pathlib import Path
 
-ARM_ORDER = ["real200", "realall", "ours", "ours+real200", "ourstex", "ourstex+real200", "tuned", "tuned+real200", "pbr", "pbr+real200"]
+ARM_ORDER = ["real200", "realall", "ours", "ours+real200", "ourstex", "ourstex+real200", "tuned", "tuned+real200", "dense3", "dense3+real200", "pbr", "pbr+real200"]
 ARM_LABEL = {
     "real200": "200 real",
     "realall": "all 3,528 real",
@@ -18,6 +18,8 @@ ARM_LABEL = {
     "ourstex+real200": "Synthesizer 10k (textures) + 200 real",
     "tuned": "Synthesizer 10k tuned on real_val (textures, dense, noise)",
     "tuned+real200": "Synthesizer 10k tuned + 200 real",
+    "dense3": "Synthesizer 10k dense3 (tuned, denser piles: 0-3 per part)",
+    "dense3+real200": "Synthesizer 10k dense3 + 200 real",
     "pbr": "BlenderProc PBR 10k (BOP)",
     "pbr+real200": "BlenderProc PBR 10k + 200 real",
 }

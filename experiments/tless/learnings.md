@@ -324,6 +324,27 @@ BlenderProc 49.0 ± 2.6.
   for R50. Whatever BlenderProc has that R50 likes (8 points on our base), YOLO does not
   need, so copying BlenderProc wholesale is not the goal either.
 
+### 16. Round 4: re-texturing every view hurts; distractors help R50; grey stays model-specific
+Each change is on top of dense + noise (YOLO 46.5, R50 58.0 on `real_val`; 2 seeds per model):
+
+| variant | YOLO Δ | R50 Δ |
+|---|---|---|
+| `greydn`: grey parts | +2.8 | −2.2 |
+| `nodist`: no distractor shapes | −0.3 | −1.4 |
+| `pvall`: new table texture and part colours every view | −2.2 | −2.4 |
+| `views1`: one view per scene | +0.7 | −0.8 |
+
+- **Per-view re-texturing hurts both families.** Seeing the same pile under new lighting
+  is useful, but changing its surfaces each view seems to dilute it. Keep `per_view`
+  to lighting and environment (the default).
+- **Distractor shapes earn their place**, mostly for R50 (−1.4 without them). Next test: many
+  more of them (`moredist`, 10–25 instead of 3–10).
+- Grey parts flip sign between families again (observation 15), so they remain
+  model-specific. Next test: a 50/50 mix of grey and random-colour parts, which may give
+  both families what they each like.
+- No round-4 variant beats `dense [0,3] + noise` on both families, so that is the candidate
+  spec (`dense3`) confirmed next on the test scenes with all three models and 3 seeds.
+
 ## Next experiments
 
 **Goal (when to stop iterating):** a generator change ships as a recommended default only
@@ -331,14 +352,9 @@ if it gains on *every* model family, YOLO11s-seg and Mask R-CNN R50 on `real_val
 YOLO, R50 and ViT-S on the test scenes over several seeds. A gain on one family alone can
 be a model quirk; a gain across all of them is a property of the data.
 
-**Round 3 (running):**
-1. **Seeds 1 and 2** on the test scenes (YOLO) for tuned, textured and BlenderProc, with and
-   without 200 real images. Settles the YOLO tuned + 200 real anomaly.
-2. **R50 screen** on `real_val` of every past variant (base, dense, noise, densenoise,
-   dense3noise, dim, grey), 2 seeds, plus 3,000 BlenderProc images as the reference point.
-3. **Two new variants**, screened with YOLO and R50: `views1` (one view per scene, so 5x more
-   distinct piles) and `greydn` (dense + noise with grey parts; grey did nothing for YOLO,
-   but BlenderProc's grey parts may be what R50 likes).
+**Round 5 (running):** `dense3` 10k on the test scenes, YOLO, R50 and ViT-S x 3 seeds
+(plus seeds 1–2 of Mask R-CNN on tuned, textured and BlenderProc, so every synthetic-only
+row has 3 seeds); screen `mixgrey` (half grey parts) and `moredist` on both families.
 
 Later candidates: distractor meshes instead of primitives, objects inside a textured box
 (BlenderProc's room), real-photo table textures.

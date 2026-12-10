@@ -25,6 +25,8 @@ ARMS = {
     "ourstex+real200": [("ourstex_10k", 1), ("real_200", 12)],
     "tuned": [("tuned_10k", 1)],
     "tuned+real200": [("tuned_10k", 1), ("real_200", 12)],
+    "dense3": [("dense3_10k", 1)],
+    "dense3+real200": [("dense3_10k", 1), ("real_200", 12)],
     "pbr": [("pbr_10k", 1)],
     "pbr+real200": [("pbr_10k", 1), ("real_200", 12)],
 }
