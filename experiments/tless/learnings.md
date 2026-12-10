@@ -264,9 +264,9 @@ set, which differs only in those two settings.
   harm elsewhere when mixed with real images), report the tuned rows separately from the
   untuned results, and add a Mask R-CNN R50 screen to the ablation protocol.
 
-### 14. R50 screen (seed 0): density helps both families, noise helps only YOLO
+### 14. R50 screen: density helps both families, noise helps mostly YOLO
 Same 3,000-image variants as observations 11 and 12, now also scored with Mask R-CNN R50
-on `real_val` (box AP; one R50 seed so far, YOLO two):
+on `real_val` (box AP; table below is seed 0; two-seed means are in observation 15):
 
 | variant | YOLO Δ | R50 Δ |
 |---|---|---|
@@ -286,6 +286,43 @@ R50 base is 55.2; 3,000 BlenderProc images score 60.4, so R50's val gap is 5.2 p
 - Dim light and grey parts hurt both: consistent, so drop them.
 - The R50 val gain for dense + noise (+2.2) matches its test gain (+1.2) in sign, so the
   val screen does predict test for R50.
+
+### 15. Seeds settle it: the tuned gain on YOLO is real; density is the cross-model win
+**Test scenes, YOLO, 3 seeds** (mean ± std, box AP): tuned **45.5 ± 1.8**, textured 38.6 ± 1.6,
+BlenderProc 38.3 ± 1.4. With 200 real: tuned 42.8 ± 1.3, textured 39.2 ± 1.5 (2 seeds),
+BlenderProc 49.0 ± 2.6.
+- The tuned spec's YOLO gain (+6.9) is several times the seed spread: not luck.
+- **Seed spread on one YOLO run is ~2–3 points.** Single-seed differences smaller than
+  that (much of observations 8–13 for YOLO) are not evidence on their own.
+- Adding 200 real images *lowers* YOLO on the tuned set in all three seeds (−2.7), and
+  barely helps it on the textured set, while it adds +10.7 to BlenderProc. The real
+  images (repeated 12x, ~20% of samples) seem to give YOLO what our sets already give
+  it, the real backgrounds and noise, and cost it synthetic variety. BlenderProc's clean
+  rooms lack exactly that. Mask R-CNN still gains 9–16 points from real on every set.
+
+**`real_val`, two seeds per model:**
+
+| variant | YOLO Δ | R50 Δ |
+|---|---|---|
+| dense | +3.1 | +2.2 |
+| noise | +2.7 | +0.6 |
+| dense + noise | +5.2 | +3.6 |
+| dense [0,3] + noise | +5.1 | **+4.2** |
+| one view per scene (on dense + noise) | +5.8 | +2.9 |
+| dim | −1.5 | +0.4 |
+| grey | −1.4 | +2.0 |
+| BlenderProc 3k (reference) | −4.9 | +8.0 |
+
+- With two R50 seeds (± up to 1.9), **density is the one change that clearly helps both
+  families**, and denser still ([0,3] per class) is best for R50 at no cost to YOLO.
+- Noise: +0.6 for R50 is within its spread. It costs nothing, so it stays on, but it is
+  not a cross-model gain.
+- Grey parts: −1.4 YOLO, +2.0 R50 (± 1.5): a model-specific trade, not a data gain.
+- One view per scene (5x more distinct piles, same image count) helps YOLO a little and
+  R50 slightly less than five views; no clear gain.
+- **BlenderProc's ranking flips between families**: the worst set for YOLO, by far the best
+  for R50. Whatever BlenderProc has that R50 likes (8 points on our base), YOLO does not
+  need, so copying BlenderProc wholesale is not the goal either.
 
 ## Next experiments
 
