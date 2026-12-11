@@ -4,7 +4,7 @@ Builds a few simple machined parts (as glTF with metal/anodised materials),
 renders a cluttered bin from an overhead and a wrist camera, and composes
 the figures in docs/images/. Run from the repo root:
 
-    python scripts/make_showcase.py [--frames 4] [--samples 96]   (README uses scenes 0 and 2)
+    python scripts/make_showcase.py [--frames 4] [--samples 96]   (writes docs/images/hero.jpg and modalities.jpg)
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def spec(frames: int, samples: int) -> DatasetSpec:
     data = {
         "name": "showcase", "seed": 3, "num_frames": frames, "output_dir": "dataset",
         "objects": [
-            {"name": n, "category": n, "count": [1, 3],
+            {"name": n, "category": n, "count": [2, 4],
              "source": {"file": f"parts/{n}.glb", "up_axis": "z"}}
             for n in ("bracket", "bushing", "standoff", "washer", "shaft")
         ],
@@ -75,7 +75,8 @@ def spec(frames: int, samples: int) -> DatasetSpec:
             {"name": "wrist", "type": "wrist", "distance": [0.16, 0.24], "approach_cone_deg": 30},
         ],
         "lighting": {"count": [2, 3], "irradiance": [1.5, 3.0]},
-        "render": {"resolution": [640, 480], "samples": samples},
+        "environment": {"hdri_dir": "@starter", "strength": [0.6, 1.2]},  # `synth assets fetch` first
+        "render": {"resolution": [640, 480], "samples": samples, "sensor_noise": [1.0, 2.0]},
     }
     return resolve_paths(DatasetSpec.model_validate(data), WORK)
 
@@ -101,20 +102,42 @@ def depth_color(depth_mm: np.ndarray) -> np.ndarray:
     return rgb.astype(np.uint8)
 
 
+HERO_FRAME = 1  # the frame that reads best; check after a re-render
+
+
+def hero(root, coco, by_name, f: int) -> None:
+    """hero.jpg: the same pile from the fixed and the wrist camera, each raw and labelled, with captions."""
+    from PIL import ImageDraw, ImageFont
+
+    rows = [overlay(root, by_name[f"{f:06d}_{cam}.png"], coco, caption=False) for cam in ("overhead", "wrist")]
+    w, h = rows[0].width // 2, rows[0].height
+    bar = 34
+    out = Image.new("RGB", (w * 2, (h + bar) * 2), (24, 26, 30))
+    draw = ImageDraw.Draw(out)
+    try:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 18)
+    except OSError:
+        font = ImageFont.load_default()
+    titles = [("Fixed camera: render", "Fixed camera: labels"), ("Wrist camera: render", "Wrist camera: labels")]
+    for r, (row, (t0, t1)) in enumerate(zip(rows, titles)):
+        y = r * (h + bar)
+        raw, lab = row.crop((0, 0, w, h)), row.crop((w, 0, 2 * w, h))
+        out.paste(raw, (0, y + bar))
+        out.paste(lab, (w, y + bar))
+        draw.text((12, y + 8), t0, fill=(235, 237, 240), font=font)
+        draw.text((w + 12, y + 8), t1, fill=(235, 237, 240), font=font)
+    out.save(IMAGES / "hero.jpg", quality=88)
+
+
 def compose(frames: int) -> None:
     root = WORK / "dataset"
     coco = load_coco(root)
     IMAGES.mkdir(parents=True, exist_ok=True)
     by_name = {im["file_name"]: im for im in coco["images"]}
-    # hero: per frame, overhead and wrist with labels
-    rows = []
-    for f in range(frames):
-        pair = [np.array(overlay(root, by_name[f"{f:06d}_{cam}.png"], coco)) for cam in ("overhead", "wrist")]
-        rows.append(np.concatenate([pair[0], pair[1]], axis=1))
-    for f, row in enumerate(rows):
-        Image.fromarray(row).resize((row.shape[1] // 2, row.shape[0] // 2)).save(IMAGES / f"scene_{f}.jpg", quality=88)
-    # modalities for frame 0 overhead
-    stem = "000000_overhead"
+    f = HERO_FRAME if HERO_FRAME < frames else 0
+    hero(root, coco, by_name, f)
+    # modalities: the hero frame, overhead camera
+    stem = f"{f:06d}_overhead"
     rgb = np.array(Image.open(root / "images" / f"{stem}.png").convert("RGB"))
     inst = colorize(np.array(Image.open(root / "masks/instance" / f"{stem}.png")))
     sem = colorize(np.array(Image.open(root / "masks/semantic" / f"{stem}.png")))

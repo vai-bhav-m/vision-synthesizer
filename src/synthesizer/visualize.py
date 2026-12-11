@@ -28,8 +28,8 @@ def load_coco(root: Path) -> dict:
     return coco
 
 
-def overlay(root: Path, image: dict, coco: dict) -> Image.Image:
-    """RGB image and the same image with labels, side by side."""
+def overlay(root: Path, image: dict, coco: dict, caption: bool = True) -> Image.Image:
+    """RGB image and the same image with labels, side by side. `caption` adds the file name and label count."""
     rgb = np.array(Image.open(root / "images" / image["file_name"]).convert("RGB"))
     out = rgb.astype(float)
     anns = coco["_by_image"].get(image["id"], [])
@@ -43,7 +43,8 @@ def overlay(root: Path, image: dict, coco: dict) -> Image.Image:
         colour = tuple(int(c) for c in PALETTE[k % len(PALETTE)])
         draw.rectangle([x, y, x + w, y + h], outline=colour, width=2)
         draw.text((x + 3, y + 2), coco["_names"][a["category_id"]], fill=(255, 255, 255))
-    draw.text((5, 5), f"{image['file_name']}  ({len(anns)} labelled)", fill=(255, 255, 255))
+    if caption:
+        draw.text((5, 5), f"{image['file_name']}  ({len(anns)} labelled)", fill=(255, 255, 255))
     return Image.fromarray(np.concatenate([rgb, np.array(labelled)], axis=1))
 
 

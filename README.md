@@ -1,14 +1,73 @@
 # Synthesizer
 
-Labelled synthetic training images for robot pick-and-place vision.
+**Labelled synthetic training data for robot pick-and-place vision.**
 
-You describe your parts, cameras and clutter in a short spec. Synthesizer drops the parts into piles with real physics and renders them with Blender's path tracer. Every image comes with pixel-perfect labels: boxes, instance masks, depth and 6D poses. You can drive it from the command line, or let an AI assistant such as Claude write the spec and run the job for you.
+Give Synthesizer the 3D models of your parts. It drops them into realistic piles in a bin or on a table, renders what your robot's cameras would see, and labels every image automatically: boxes, instance masks, depth and 6D poses, with no hand labelling. It covers both camera setups used for picking: a **fixed camera** over the workspace and a **wrist camera** on the robot that looks at the pile from changing angles.
 
-**[Project page](https://vai-bhav-m.github.io/vision-synthesizer/)** · [User guide](docs/guide.md) · [T-LESS study](experiments/tless/README.md) · [Roadmap](ROADMAP.md)
+The easiest way to use it is to ask an AI assistant. Synthesizer is an MCP server, so Claude Desktop, Claude Code or any MCP client can look at your parts, set up the scene, show you labelled previews and generate the dataset once you approve.
 
-![Eight randomized scenes: textured tables, HDRI lighting, dense piles](docs/images/randomization.jpg)
+**[Project page](https://vai-bhav-m.github.io/vision-synthesizer/)** · [User guide](docs/guide.md) · [MCP server](docs/mcp.md) · [T-LESS study](experiments/tless/README.md) · [Roadmap](ROADMAP.md)
 
-## Does it help on real images?
+![The same bin from a fixed camera and a wrist camera, each as a render and with its labels](docs/images/hero.jpg)
+
+*One pile, two cameras. Every part gets a mask, a box and a class; the cube, sphere and capsule are distractors and get no label.*
+
+## What you get
+
+- **Labelled images, ready to train on.** COCO (boxes and instance masks), YOLO, BOP (6D pose), semantic masks, depth, camera and object poses. Labels come straight from the renderer, so they are pixel-exact.
+- **Made for picking.** Physics-settled piles in bins or on tables, with the clutter, occlusion and distractors a robot actually sees. Fixed and wrist cameras, matched to your real camera's resolution and intrinsics.
+- **Convenient.** Describe what you need in plain words to an AI assistant, or write a short YAML spec yourself. You see a labelled preview and a time estimate before anything long starts.
+- **Shown to work.** On a real industrial benchmark, detectors trained on Synthesizer data beat ones trained on real images, on every model family we tried ([results below](#does-the-data-work-on-real-images)).
+
+![RGB, instance mask, semantic mask and depth for the fixed camera view](docs/images/modalities.jpg)
+
+## Installation
+
+You need Python 3.10 or newer and Blender, either as the `bpy` package or as the program.
+
+```bash
+git clone https://github.com/vai-bhav-m/vision-synthesizer.git
+cd vision-synthesizer
+pip install -e ".[decompose]"
+pip install bpy        # or install Blender from blender.org and put `blender` on PATH
+synth devices          # check that Blender and your GPU are found
+synth assets fetch     # optional: free CC0 table textures and HDRI lighting (~145 MB)
+```
+
+Each `bpy` wheel supports exactly one Python version (for example 3.11), so create your environment with that version.
+
+## Use it from an AI assistant
+
+Register the MCP server with Claude Code (for Claude Desktop and other clients, see [docs/mcp.md](docs/mcp.md)):
+
+```bash
+claude mcp add synthesizer -- $(which python) -m synthesizer.cli mcp --workspace ~/synth-workspace
+```
+
+Put your part meshes (STL, OBJ, PLY or glTF) in `~/synth-workspace/assets` and ask, for example:
+
+> *"Here's my bracket STL. Make 2000 bin-picking images with an overhead camera and a wrist camera, about ten brackets per bin."*
+
+The assistant then:
+
+1. checks your meshes' size, units and orientation, and asks you if anything is unclear;
+2. writes the spec: parts, bin or table, clutter, cameras;
+3. renders a few labelled previews and shows them to you, with an estimate of the full run time;
+4. starts the full dataset only after you approve, and summarises it when it finishes.
+
+The server only writes inside the workspace folder. It refuses a full run unless that exact spec was previewed first and the assistant passes on your approval.
+
+## Or from the command line
+
+```bash
+synth init bin_picking               # copy an example spec
+synth preview bin_picking.yaml       # quick labelled preview
+synth generate bin_picking.yaml      # the full dataset, in datasets/bin_picking_demo
+```
+
+A spec is a short YAML file: your parts and how many of each, the bin or table, the cameras and what to randomize. The [user guide](docs/guide.md) has the full reference.
+
+## Does the data work on real images?
 
 We tested it on [T-LESS](https://bop.felk.cvut.cz/datasets/), an industrial benchmark of 30 texture-less, look-alike parts. Three detectors were trained with and without Synthesizer data, then scored on 6,552 real images from 13 scenes none of them saw in training (COCO box AP, %):
 
@@ -40,63 +99,16 @@ The 10,000 images above took **5.5 hours** on one desktop: about 2 seconds per i
 
 Rendering runs on the GPU when there is one and falls back to the CPU. `synth estimate` predicts the time for your own spec on your own machine before you start.
 
-## Features
+## More features
 
-![Labelled dense piles: RGB on the left, instance masks and boxes on the right](docs/images/labels.jpg)
+![Eight scenes from one spec: textured tables, HDRI lighting, dense piles](docs/images/randomization.jpg)
 
-- **Realistic piles.** Parts fall into bins or onto tables with MuJoCo physics. Hollow and concave parts nest and tangle thanks to convex decomposition (CoACD).
-- **Robot cameras.** Fixed workspace cameras, and wrist cameras that approach the pile from above. Give a real camera's intrinsics to match it.
-- **Domain randomization.** Clutter density, distractor objects, part materials and colours, table textures, HDRI lighting and sensor noise, re-sampled per scene or per view. A free CC0 starter pack of textures and HDRIs is one command away.
-- **Labels.** COCO (boxes and instance masks), YOLO, BOP (6D pose, checked with the official toolkit), semantic masks, depth, camera and object poses.
+- **Domain randomization.** Clutter density, distractor objects, part colours and materials, table textures, HDRI lighting and sensor noise, re-sampled per scene or per camera view.
+- **Realistic piles.** MuJoCo physics, with convex decomposition so hollow and concave parts nest and tangle.
+- **Photo to 3D asset.** No mesh? Turn a photo of the part into one with SAM 3D, on your own GPU server.
+- **Scales.** NVIDIA, AMD, Intel or Apple GPUs, CPU fallback. Runs resume after a stop and can be split across machines.
 
-  ![RGB, instance mask, semantic mask and depth for one bin scene](docs/images/modalities.jpg)
-
-- **Know before you run.** A labelled preview and a time estimate for the full job, before anything long starts.
-- **Use it from an AI assistant.** An MCP server lets Claude Desktop, Claude Code or any MCP client look at your meshes, write the spec, show you labelled previews and start the job once you approve.
-- **Photo to 3D asset.** Turn a photo of a part into a mesh with SAM 3D, running on your own GPU server.
-- **Scales.** Uses NVIDIA, AMD, Intel or Apple GPUs when present, otherwise the CPU. Runs resume after a stop and can be split across machines.
-
-![Overhead and wrist camera views of the same bin, raw and labelled](docs/images/scene_0.jpg)
-
-## Installation
-
-You need Python 3.10 or newer and Blender, either as a program or as the `bpy` package.
-
-```bash
-git clone https://github.com/vai-bhav-m/vision-synthesizer.git
-cd vision-synthesizer
-pip install -e ".[decompose]"
-```
-
-Then add Blender in one of two ways:
-
-- **`bpy` from PyPI:** `pip install bpy`. Each bpy wheel supports exactly one Python version (for example 3.11), so create your environment with that version.
-- **Blender program:** install it from [blender.org](https://www.blender.org/download/) and put `blender` on your `PATH`, or set `SYNTH_BLENDER=/path/to/blender`.
-
-Check that Blender and your GPU are found:
-
-```bash
-synth devices
-```
-
-## Quick start
-
-```bash
-synth init bin_picking               # copy an example spec
-synth assets fetch                   # optional: free CC0 textures and HDRIs (~145 MB)
-synth preview bin_picking.yaml       # quick labelled preview
-synth generate bin_picking.yaml      # the full dataset, in datasets/bin_picking_demo
-```
-
-To use your own parts, point the spec at your meshes (STL, OBJ, PLY or glTF). The [user guide](docs/guide.md) covers the spec, your own cameras and scaling up.
-
-### From Claude Desktop or Claude Code
-
-```bash
-claude mcp add synthesizer -- $(which python) -m synthesizer.cli mcp --workspace ~/synth-workspace
-```
-
-Then ask, for example: *"Here's my bracket STL in ~/synth-workspace/assets. Make 2000 bin-picking images with an overhead and a wrist camera."* See [docs/mcp.md](docs/mcp.md) for other clients and the safety model.
+![Dense piles on textured tables, rendered and labelled](docs/images/labels.jpg)
 
 ## Limitations
 
@@ -133,4 +145,4 @@ The full list is in the [roadmap](ROADMAP.md).
 
 Synthesizer is released under [Apache-2.0](LICENSE).
 
-The randomized and labelled sample images show the T-LESS CAD models (CC BY 4.0; Hodaň et al., WACV 2017) on CC0 textures and HDRIs from [Poly Haven](https://polyhaven.com). The bin scenes use parts generated by [scripts/make_showcase.py](scripts/make_showcase.py).
+The randomized and labelled sample images show the T-LESS CAD models (CC BY 4.0; Hodaň et al., WACV 2017) on CC0 textures and HDRIs from [Poly Haven](https://polyhaven.com). The bin scenes use simple machined parts generated by [scripts/make_showcase.py](scripts/make_showcase.py).
