@@ -345,7 +345,7 @@ Each change is on top of dense + noise (YOLO 46.5, R50 58.0 on `real_val`; 2 see
 - No round-4 variant beats `dense [0,3] + noise` on both families, so that is the candidate
   spec (`dense3`) confirmed next on the test scenes with all three models and 3 seeds.
 
-### 17. A grey/colour material mix helps both families; more distractors do not
+### 17. A grey/colour material mix looked like a gain for both families (not confirmed, see 18); more distractors do not
 On top of dense + noise (YOLO 46.5, R50 58.0 on `real_val`; 2 seeds per model):
 
 | variant | YOLO Δ | R50 Δ |
@@ -368,6 +368,38 @@ BlenderProc 47.4. Seed spread is about ±1 for Mask R-CNN, smaller than YOLO's. 
 consistent across seeds; on ViT-S it does nothing. BlenderProc's 9–13 point lead on
 Mask R-CNN is solid.
 
+### 18. Baseline reached: `dense3` gains on every model family (3 seeds, test scenes)
+`dense3` = the textured spec + sensor noise + denser piles (0–3 instances per part).
+Box AP on the 13 test scenes, synthetic data only, mean of 3 seeds:
+
+| | YOLO | R50 | ViT-S |
+|---|---|---|---|
+| textured (untuned) | 38.6 | 56.5 | 35.5 |
+| tuned (dense [0,2] + noise) | 45.5 | 58.0 | 34.7 |
+| **dense3** | **46.7** | **58.7** | **37.0** |
+| Δ dense3 vs textured | **+8.1** | **+2.2** | **+1.5** |
+| BlenderProc | 38.3 | 66.3 | 47.4 |
+
+Seeds: YOLO 46.3 / 48.4 / 45.4, R50 59.0 / 59.0 / 58.0, ViT-S 38.4 / 36.5 / 36.1.
+With 200 real images (1 seed): YOLO 43.0, R50 67.6, ViT-S 50.3, against 39.2, 66.0,
+48.6 for textured + real.
+- **This meets the bar:** every family gains, in every seed for R50 and in the mean
+  for the other two. The gain is mostly data, not one model's quirk. It is largest for
+  YOLO and modest for Mask R-CNN.
+- Denser piles ([0,3] instead of [0,2]) are what turned ViT-S from −0.8 to +1.5, as the
+  R50 screen predicted (observation 15). The R50 screen is the better predictor for
+  Mask R-CNN; YOLO alone would have stopped at [0,2].
+- **The material mix did not survive re-screening.** Per instance (`mixinst`, the new
+  `material: [random, {grey}]` option): YOLO +1.7, R50 **−2.3**. Per image (`mixgrey`): +3.0 /
+  +1.6, but R50's two seeds were 58.3 and 60.8. Material choice is not a reliable
+  cross-model gain on T-LESS, so the candidate `dense3mix` (rendered) is not trained.
+  The list option stays as a general feature, without a recommendation.
+- **The open problem is Mask R-CNN vs BlenderProc**: 8 points (R50) and 10 (ViT-S) behind
+  on synthetic data alone. Density closed some of it; screened clutter, lighting,
+  material and view changes did not. What remains differs between our scenes and
+  BlenderProc's in ways not yet tested: its room of textured walls around the parts,
+  real-object distractors, and its part poses (many lie in unstable, tilted poses).
+
 ## Next experiments
 
 **Goal (when to stop iterating):** a generator change ships as a recommended default only
@@ -375,12 +407,8 @@ if it gains on *every* model family, YOLO11s-seg and Mask R-CNN R50 on `real_val
 YOLO, R50 and ViT-S on the test scenes over several seeds. A gain on one family alone can
 be a model quirk; a gain across all of them is a property of the data.
 
-**Round 5 (running):** `dense3` 10k on the test scenes, YOLO, R50 and ViT-S x 3 seeds
-(plus seeds 1–2 of Mask R-CNN on tuned, textured and BlenderProc, so every synthetic-only
-row has 3 seeds). Done: `mixgrey` and `moredist` (observation 17).
-
-**Round 6 (running):** screen `mixinst` (the new per-instance material list) and render
-`dense3mix` 10k (dense3 + the mix) as the next test-scene candidate.
+**Status:** a shippable baseline exists (`dense3`, observation 18). Further rounds aim at
+the Mask R-CNN gap to BlenderProc, screened with YOLO and R50 as before.
 
 Later candidates: distractor meshes instead of primitives, objects inside a textured box
 (BlenderProc's room), real-photo table textures.

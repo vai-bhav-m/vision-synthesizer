@@ -68,9 +68,12 @@ Living to-do list for Synthesizer. Tick items as they land; add new ideas under 
 - [x] Generator ablations on the real validation split: clutter density (+3.1 AP), sensor noise (+2.7), lighting level and part material range (no gain) ([ablation.md](experiments/tless/ablation.md))
 - [x] Combine dense + noise (+5.2 AP together); denser than `[0, 2]` gives no further gain
 - [x] Confirm the tuned spec on the test scenes: YOLO 37.1 → 47.5 (synthetic only), Mask R-CNN roughly unchanged
-- [ ] Screen generator ablations with Mask R-CNN R50 as well as YOLO; 3 seeds of the tuned arms
+- [x] Screen generator ablations with Mask R-CNN R50 as well as YOLO; 3 seeds on the test scenes
+- [x] Baseline spec that gains on every model family (`dense3`: YOLO +8.1, R50 +2.2, ViT-S +1.5 over textures alone)
+- [ ] Close the Mask R-CNN gap to BlenderProc (8-10 AP): room walls, real-object distractors, unstable part poses
+- [x] Material lists: mix material families per instance
 - [x] Make textured surfaces and HDRIs easy defaults: `synth assets fetch` + `"@starter"` (CC0, Poly Haven)
-- [ ] Repeat headline arms with 3 seeds
+- [x] Repeat headline synthetic-only arms with 3 seeds
 - [ ] Same protocol on a customer part with a small labelled real set
 - [ ] 6D pose evaluation (BOP toolkit)
 

@@ -3,6 +3,11 @@
 Only dataset-wide capture facts are used: the 720x540 test crops, the Primesense focal
 length, the ~0.8 m turntable distance and 15-75 deg elevations. No test labels.
 Usage: python make_spec.py --tless ~/datasets/tless/tless --frames 10000 --out tless_ours.yaml
+       python make_spec.py --tless ~/datasets/tless/tless --baseline --out tless_dense3.yaml
+
+--baseline writes `dense3`, the spec that gained on every model family in the study
+(learnings.md, observation 18): textures + HDRIs (the "@starter" pack unless --textures /
+--hdris are given), sensor noise [1, 3], and 0-3 instances of each part.
 """
 import argparse
 from pathlib import Path
@@ -16,6 +21,7 @@ ap.add_argument("--out", type=Path, default=Path("tless_ours.yaml"))
 ap.add_argument("--output-dir", default="datasets/tless_ours")
 ap.add_argument("--textures", type=Path, help="folder of surface images (e.g. Poly Haven CC0)")
 ap.add_argument("--hdris", type=Path, help="folder of .hdr environment maps")
+ap.add_argument("--baseline", action="store_true", help="the dense3 spec (see docstring)")
 a = ap.parse_args()
 
 # test_primesense crops: fixed focal length, principal point varies by a few px per crop
@@ -51,12 +57,19 @@ spec = {
     "render": {"samples": 64, "denoise": True, "device": "gpu"},
     "output": {"formats": ["coco"], "min_visible_pixels": 100, "min_visible_objects": 1},
 }
-if a.textures:
-    spec["workspace"]["surface"] = {"texture_dir": str(a.textures.resolve())}
-if a.hdris:
-    spec["environment"]["hdri_dir"] = str(a.hdris.resolve())
+tex = str(a.textures.resolve()) if a.textures else ("@starter" if a.baseline else None)
+hdr = str(a.hdris.resolve()) if a.hdris else ("@starter" if a.baseline else None)
+if tex:
+    spec["workspace"]["surface"] = {"texture_dir": tex}
+if hdr:
+    spec["environment"]["hdri_dir"] = hdr
     spec["environment"]["strength"] = [0.3, 1.5]
-if a.textures or a.hdris:
+if tex or hdr:
     spec["name"] += "_tex"
+if a.baseline:
+    spec["name"] = "tless_dense3"
+    for o in objects:
+        o["count"] = [0, 3]
+    spec["render"]["sensor_noise"] = [1.0, 3.0]
 a.out.write_text(yaml.safe_dump(spec, sort_keys=False))
 print("wrote", a.out)

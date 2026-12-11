@@ -153,10 +153,16 @@ Observations, one seed each:
   do not help. Combined, dense + noise gives **+5.2** (46.5 box AP); going denser still
   (11 parts per image) adds nothing. See [ablation.md](ablation.md) and [learnings.md](learnings.md#11-generator-ablations-denser-piles-and-sensor-noise-help-dimmer-light-and-grey-parts-do-not).
 - **Tuned spec on the test scenes (one seed; tuned on `real_val`, reported separately).**
-  10k images with dense + noise raise YOLO trained on synthetic data alone from 37.1 to
-  **47.5** box AP, 9.8 above BlenderProc. The gain did not carry over to Mask R-CNN
-  (R50 +1.2, ViT-S −1.1 alone; +0.3 and +2.6 with 200 real images), because the
-  ablations were screened with YOLO only. See [learnings.md](learnings.md#13-test-scene-confirmation-the-tuning-transferred-to-yolo-not-to-mask-r-cnn).
+  10k images with dense + noise raised YOLO trained on synthetic data alone from 37.1 to
+  47.5 box AP, but not Mask R-CNN (R50 +1.2, ViT-S −1.1), because the ablations were
+  screened with YOLO only. See [learnings.md](learnings.md#13-test-scene-confirmation-the-tuning-transferred-to-yolo-not-to-mask-r-cnn).
+- **Screening with two model families, then 3 seeds on the test scenes.** Every ablation
+  was re-scored with Mask R-CNN R50 as well. Only denser piles helped both families, and
+  R50 kept gaining up to 0–3 instances per part (`dense3`). Over 3 seeds on the test
+  scenes, `dense3` beats the textured set on **every** model: YOLO 46.7 (+8.1), R50 58.7
+  (+2.2), ViT-S 37.0 (+1.5) box AP, synthetic data only. YOLO on `dense3` also beats
+  BlenderProc (38.3); Mask R-CNN still trails it by 8–10 points. See
+  [learnings.md](learnings.md#18-baseline-reached-dense3-gains-on-every-model-family-3-seeds-test-scenes).
 
 ## Learning from the results
 
@@ -238,18 +244,24 @@ W=~/exp_tless
 python make_spec.py --tless ~/datasets/tless/tless --out $W/tless_ours.yaml --output-dir $W/ours
 python make_spec.py --tless ~/datasets/tless/tless --out $W/tless_ours_tex.yaml --output-dir $W/ours_tex \
     --textures ~/datasets/polyhaven/textures --hdris ~/datasets/polyhaven/hdris
-(cd $W && synth generate tless_ours.yaml && synth generate tless_ours_tex.yaml)
+# the baseline spec (dense3: + sensor noise, 0-3 instances per part; uses the "@starter" pack)
+synth assets fetch
+python make_spec.py --tless ~/datasets/tless/tless --baseline --out $W/tless_dense3.yaml --output-dir $W/ours_dense3
+(cd $W && synth generate tless_ours.yaml && synth generate tless_ours_tex.yaml && synth generate tless_dense3.yaml)
 
 # 2. COCO sets and YOLO layout (synth-train env)
 python build_sets.py --tless ~/datasets/tless/tless --out $W/sets --only real pbr
 python build_sets.py --tless ~/datasets/tless/tless --out $W/sets --only ours --ours $W/ours --ours-name ours
 python build_sets.py --tless ~/datasets/tless/tless --out $W/sets --only ours --ours $W/ours_tex --ours-name ourstex
+python build_sets.py --tless ~/datasets/tless/tless --out $W/sets --only ours --ours $W/ours_dense3 --ours-name dense3
 python to_yolo.py --sets $W/sets --out $W/yolo
 
 # 3. Train and score every arm (each writes runs/<model>_<arm>_s<seed>/metrics.json)
-./run_yolo_arms.sh real200 realall ours ours+real200 ourstex ourstex+real200 pbr pbr+real200
-./run_mrcnn_arms.sh r50  real200 ours ours+real200 ourstex ourstex+real200 pbr pbr+real200
-./run_mrcnn_arms.sh vits real200 ours ours+real200 ourstex ourstex+real200 pbr pbr+real200
+A="real200 ours ours+real200 ourstex ourstex+real200 dense3 dense3+real200 pbr pbr+real200"
+./run_yolo_arms.sh realall $A
+./run_mrcnn_arms.sh r50  $A
+./run_mrcnn_arms.sh vits $A
+# extra seeds: train_yolo.py / train_maskrcnn.py --arm <arm> --seed 1 (and 2)
 
 # 4. Tables
 python collect_results.py --runs $W/runs --out .

@@ -230,7 +230,7 @@ objects:
   material: [random, {saturation: [0, 0.08], value: [0.55, 0.9], roughness: [0.3, 0.8]}]
   ```
 
-  In the T-LESS study, all-grey parts helped one detector family and hurt the other, while a 50/50 mix of grey and random colours helped both (`experiments/tless/learnings.md`, observation 17).
+  In the T-LESS study, neither all-grey parts nor this mix gave a gain on every detector family, so use it to describe your parts, not as a realism setting.
 - **Clutter meshes**: set `distractors.asset_dir` to a folder of meshes. All of them share `asset_up_axis` and `asset_unit_scale`.
 
 ### From a photo (image-to-3D)
@@ -277,7 +277,7 @@ Asset content powered by Poly Haven. The files are CC0, so datasets you render w
 
 Renders are cleaner than camera images. `render.sensor_noise: [1, 3]` adds Gaussian noise with a standard deviation drawn per image from that range, in 8-bit grey levels, after rendering and denoising. Labels are unaffected. Industrial cameras are typically around 1-3.
 
-In the T-LESS ablations (`experiments/tless/ablation.md`), `[1, 3]` raised real-image box AP by 2.7 over the same spec without noise, and denser piles (about 40% more parts per image) by 3.1. Both are cheap. On the T-LESS test scenes the two together lifted YOLO11s-seg trained on synthetic data alone from 37.1 to 47.5 box AP, but left Mask R-CNN roughly unchanged, so expect the gain to depend on the model.
+In the T-LESS study, the settings that improved real-image accuracy for every model family we tried (YOLO11s-seg, Mask R-CNN with ResNet-50 and with a DINOv2 ViT) are textured tables with HDRI lighting, `render.sensor_noise: [1, 3]`, and dense piles: about 11 labelled parts per image (0-3 instances of each of 30 parts), many partly hidden. Together they raised box AP on the T-LESS test scenes by +8.1 (YOLO), +2.2 and +1.5 (Mask R-CNN) over textures alone, averaged over 3 seeds. Noise on its own helped only YOLO, so treat it as cheap insurance; density is the change that carries across models. Dimmer lighting, per-view re-texturing and many more distractors made things worse. Details: [experiments/tless/learnings.md](../experiments/tless/learnings.md), observations 14-18.
 
 ### Matching a real camera
 
