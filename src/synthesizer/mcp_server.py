@@ -67,7 +67,7 @@ SPEC_GUIDE = (
     "  random object, distance range in m). Use intrinsics + resolution to match a real camera.\n"
     "lighting.irradiance: total light at the workspace; environment.hdri_dir / surface.texture_dir add realism\n"
     "  (strongly recommended; '@starter' = free CC0 pack, if the user ran `synth assets fetch`).\n"
-    "objects[].material: keep | random | ranges {hue, saturation, value, roughness, metallic} for a material family.\n"
+    "objects[].material: keep | random | ranges {hue, saturation, value, roughness, metallic} for a material family | a list of these (one picked per instance).\n"
     "render.sensor_noise: [min, max] pixel noise std (8-bit levels) added after rendering.\n"
     "physics.collision: auto|hull|decompose; decompose (CoACD) lets hollow/hooked parts nest and tangle.\n"
     "randomization.views_per_scene: render each physics scene this many times (much faster);\n"

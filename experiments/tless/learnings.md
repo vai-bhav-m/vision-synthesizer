@@ -345,6 +345,29 @@ Each change is on top of dense + noise (YOLO 46.5, R50 58.0 on `real_val`; 2 see
 - No round-4 variant beats `dense [0,3] + noise` on both families, so that is the candidate
   spec (`dense3`) confirmed next on the test scenes with all three models and 3 seeds.
 
+### 17. A grey/colour material mix helps both families; more distractors do not
+On top of dense + noise (YOLO 46.5, R50 58.0 on `real_val`; 2 seeds per model):
+
+| variant | YOLO Δ | R50 Δ |
+|---|---|---|
+| `mixgrey`: half the images with grey parts, half with random colours | **+3.0** | **+1.6** |
+| `moredist`: 10–25 distractor shapes instead of 3–10 | +0.3 | −2.1 |
+
+- All-grey parts were a trade (YOLO +2.8, R50 −2.2, observation 16). **Mixing** grey and
+  colourful parts keeps most of YOLO's gain and turns R50's loss into a gain. Variety of
+  material across the set, not the "right" material, is what generalises.
+- `mixgrey` was built from two existing renders, so it mixes per image. The generator now
+  has a matching option, `material: [random, {grey ranges}]` (one option picked per
+  instance), and `mixinst` re-screens it that way before it goes in the candidate spec.
+- A few distractors help R50 (observation 16); many more hurt it. Clutter has a sweet
+  spot, and the default 3–10 is near it.
+
+**Mask R-CNN seeds, test scenes, synthetic only** (box AP over 3 seeds):
+R50: tuned 58.0, textured 56.5, BlenderProc 66.3; ViT-S: tuned 34.7, textured 35.5,
+BlenderProc 47.4. Seed spread is about ±1 for Mask R-CNN, smaller than YOLO's. The tuned spec's +1.5 on R50 is
+consistent across seeds; on ViT-S it does nothing. BlenderProc's 9–13 point lead on
+Mask R-CNN is solid.
+
 ## Next experiments
 
 **Goal (when to stop iterating):** a generator change ships as a recommended default only
@@ -354,7 +377,10 @@ be a model quirk; a gain across all of them is a property of the data.
 
 **Round 5 (running):** `dense3` 10k on the test scenes, YOLO, R50 and ViT-S x 3 seeds
 (plus seeds 1–2 of Mask R-CNN on tuned, textured and BlenderProc, so every synthetic-only
-row has 3 seeds); screen `mixgrey` (half grey parts) and `moredist` on both families.
+row has 3 seeds). Done: `mixgrey` and `moredist` (observation 17).
+
+**Round 6 (running):** screen `mixinst` (the new per-instance material list) and render
+`dense3mix` 10k (dense3 + the mix) as the next test-scene candidate.
 
 Later candidates: distractor meshes instead of primitives, objects inside a textured box
 (BlenderProc's room), real-photo table textures.

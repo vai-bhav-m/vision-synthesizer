@@ -104,10 +104,13 @@ class ObjectSpec(_Base):
         None,
         description="Longest dimension in metres [min, max]. None keeps the file's size.",
     )
-    material: Literal["keep", "random"] | MaterialRange = Field(
+    material: Literal["keep", "random"] | MaterialRange | Annotated[
+        list[Literal["keep", "random"] | MaterialRange], Field(min_length=1)
+    ] = Field(
         "keep",
         description="keep = the asset's own materials; random = any colour; or ranges "
-        "(hue, saturation, value, roughness, metallic) for a material family.",
+        "(hue, saturation, value, roughness, metallic) for a material family; or a list of "
+        "these, one picked at random per instance (e.g. [random, {saturation: [0, 0.08]}]).",
     )
 
     @model_validator(mode="after")

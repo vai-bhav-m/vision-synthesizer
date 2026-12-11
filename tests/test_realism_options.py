@@ -130,3 +130,28 @@ def test_fetch_checks_md5_and_resumes(tmp_path, monkeypatch):
 
 def test_user_agent_names_the_software():
     assert starter_pack.USER_AGENT.startswith("Synthesizer/")
+
+
+def test_material_list_picks_one_option_per_instance(tmp_path, cache):
+    spec = _with_material(tmp_path, ["random", GREY_PLASTIC])
+    grey = colourful = 0
+    for f in _frames(spec, cache, n=12):
+        for o in f["objects"]:
+            if o["asset"] != "cube":
+                continue
+            m = o["material"]
+            assert m["mode"] == "random"  # resolved to a concrete look for the renderer
+            _, s, _ = colorsys.rgb_to_hsv(*m["base_color"])
+            if s <= 0.08 + 1e-3 and 0.3 <= m["roughness"] <= 0.8:
+                grey += 1
+            else:
+                colourful += 1
+    assert grey and colourful
+
+
+def test_material_list_validation(tmp_path):
+    with pytest.raises(Exception):
+        _with_material(tmp_path, [])
+    with pytest.raises(Exception):
+        _with_material(tmp_path, ["random", {"colour": [0, 1]}])
+    assert _with_material(tmp_path, ["keep", "random"]).objects[0].material == ["keep", "random"]

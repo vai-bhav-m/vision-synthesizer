@@ -127,7 +127,7 @@ A spec is a YAML file. Relative paths resolve against the spec file's folder. Ra
 | Section | Key fields |
 |---|---|
 | top level | `name`, `seed`, `num_frames` (every camera renders every frame), `output_dir` (default `datasets/<name>`), `backend` (default `blender`) |
-| `objects[]` | Labelled objects. `name`, `category` (class label), `source` (`{primitive: box\|cylinder\|sphere\|cone\|capsule\|torus}` or `{file, up_axis, unit_scale}`), `count` [min,max] per frame, `size` (longest side in metres; omit to keep a file's size), `material` (`keep` \| `random` \| ranges: `hue`, `saturation`, `value`, `roughness`, `metallic`) |
+| `objects[]` | Labelled objects. `name`, `category` (class label), `source` (`{primitive: box\|cylinder\|sphere\|cone\|capsule\|torus}` or `{file, up_axis, unit_scale}`), `count` [min,max] per frame, `size` (longest side in metres; omit to keep a file's size), `material` (`keep` \| `random` \| ranges: `hue`, `saturation`, `value`, `roughness`, `metallic` \| a list of these, one picked per instance) |
 | `distractors` | Unlabelled clutter. `count`, `primitives`, `asset_dir` (+ `asset_up_axis`, `asset_unit_scale`), `size`, `aspect_jitter` |
 | `workspace` | `type` (`table` \| `bin`), `spawn_area` (x, y metres), `bin` (`inner_size`, `wall_height`, `wall_thickness`), `surface` (`texture_dir` (a folder, or `"@starter"` for the free pack), `color_value`, `tile_size`, `roughness`) |
 | `physics` | `mode` (`drop` = MuJoCo fall-and-settle \| `place` = no simulation), `settle_time_s`, `drop_height`, `collision` (`auto` \| `hull` \| `decompose`), `max_convex_parts` |
@@ -224,6 +224,13 @@ objects:
   ```
 
   `hue`, `saturation` and `value` are 0-1 (HSV). Unset fields cover the full range, non-metallic.
+- A list mixes options: each instance picks one at random. Half random colours, half grey plastic:
+
+  ```yaml
+  material: [random, {saturation: [0, 0.08], value: [0.55, 0.9], roughness: [0.3, 0.8]}]
+  ```
+
+  In the T-LESS study, all-grey parts helped one detector family and hurt the other, while a 50/50 mix of grey and random colours helped both (`experiments/tless/learnings.md`, observation 17).
 - **Clutter meshes**: set `distractors.asset_dir` to a folder of meshes. All of them share `asset_up_axis` and `asset_unit_scale`.
 
 ### From a photo (image-to-3D)

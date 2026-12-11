@@ -83,6 +83,8 @@ def _range_material(rng, m: dict) -> dict:
 
 def _material_slot(material) -> dict | None:
     """Scene-level material placeholder; _materials turns it into a concrete look."""
+    if isinstance(material, list):
+        return {"mode": "choice", "options": [_material_slot(m) for m in material]}
     if material == "random":
         return None
     if material == "keep":
@@ -297,6 +299,9 @@ class LayoutSampler:
 
     def _materials(self, rng, objs: list[dict]) -> None:
         for o in objs:
+            if o["material"] is not None and o["material"].get("mode") == "choice":
+                opts = o["material"]["options"]
+                o["material"] = opts[int(rng.integers(len(opts)))]
             if o["material"] is None or o["material"].get("mode") == "random":
                 o["material"] = _random_material(rng)
             elif o["material"].get("mode") == "range":
