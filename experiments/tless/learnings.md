@@ -407,8 +407,16 @@ if it gains on *every* model family, YOLO11s-seg and Mask R-CNN R50 on `real_val
 YOLO, R50 and ViT-S on the test scenes over several seeds. A gain on one family alone can
 be a model quirk; a gain across all of them is a property of the data.
 
-**Status:** a shippable baseline exists (`dense3`, observation 18). Further rounds aim at
-the Mask R-CNN gap to BlenderProc, screened with YOLO and R50 as before.
+**Product bar (user, 2026-12-11):** the product does not have to beat BlenderProc. It has
+to improve every model consistently over training without our synthetic data, so the
+comparison that decides shipping is *with* vs *without* Synthesizer data, not Synthesizer vs
+BlenderProc. BlenderProc stays in the tables as a reference point only.
+
+**Status:** a shippable baseline exists (`dense3`, observation 18). The Mask R-CNN gap to
+BlenderProc (8-10 AP) is parked as later work, not a blocker. Still owed for the product
+bar: the "without synthetic data" side measured with all three models and several seeds
+(real-only training at the same real-image counts), so the gain from adding `dense3` can
+be stated per model.
 
 Later candidates: distractor meshes instead of primitives, objects inside a textured box
 (BlenderProc's room), real-photo table textures.
