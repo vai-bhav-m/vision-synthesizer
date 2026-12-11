@@ -70,7 +70,7 @@ Living to-do list for Synthesizer. Tick items as they land; add new ideas under 
 - [x] Confirm the tuned spec on the test scenes: YOLO 37.1 → 47.5 (synthetic only), Mask R-CNN roughly unchanged
 - [x] Screen generator ablations with Mask R-CNN R50 as well as YOLO; 3 seeds on the test scenes
 - [x] Baseline spec that gains on every model family (`dense3`: YOLO +8.1, R50 +2.2, ViT-S +1.5 over textures alone)
-- [ ] Show the product bar on every model: real-only vs real + `dense3`, all three models, several seeds (the bar is a consistent gain over no synthetic data, not beating BlenderProc)
+- [ ] Repeat real-only and real + `dense3` with 3 seeds per model (bar already met on 1 seed: +29 / +38 / +27 AP) (the bar is a consistent gain over no synthetic data, not beating BlenderProc)
 - [ ] Later, not a blocker: close the Mask R-CNN gap to BlenderProc (8-10 AP): room walls, real-object distractors, unstable part poses
 - [x] Material lists: mix material families per instance
 - [x] Make textured surfaces and HDRIs easy defaults: `synth assets fetch` + `"@starter"` (CC0, Poly Haven)

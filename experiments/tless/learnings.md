@@ -413,10 +413,18 @@ comparison that decides shipping is *with* vs *without* Synthesizer data, not Sy
 BlenderProc. BlenderProc stays in the tables as a reference point only.
 
 **Status:** a shippable baseline exists (`dense3`, observation 18). The Mask R-CNN gap to
-BlenderProc (8-10 AP) is parked as later work, not a blocker. Still owed for the product
-bar: the "without synthetic data" side measured with all three models and several seeds
-(real-only training at the same real-image counts), so the gain from adding `dense3` can
-be stated per model.
+BlenderProc (8-10 AP) is parked as later work, not a blocker. Against the product bar,
+`dense3` already wins by a wide margin on every model (box AP, test scenes):
+
+| model | 200 real only | dense3 only | dense3 + 200 real |
+|---|---|---|---|
+| YOLO11s-seg | 14.1 | 46.7 | 43.0 |
+| Mask R-CNN R50 | 30.0 | 58.7 | 67.6 |
+| Mask R-CNN ViT-S | 23.4 | 37.0 | 50.3 |
+
+The real-only and `+ 200 real` rows are one seed each; repeating them with 3 seeds would
+make the claim publication-grade, but no seed spread seen so far (about ±2 AP) comes close
+to these gaps.
 
 Later candidates: distractor meshes instead of primitives, objects inside a textured box
 (BlenderProc's room), real-photo table textures.
