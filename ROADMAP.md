@@ -26,6 +26,8 @@ Living to-do list for Synthesizer. Tick items as they land; add new ideas under 
 
 ## M3: built-in assistant (provider-neutral LLM layer, branch `features/m3`)
 
+Written on `features/m3` but left out of the v0.1 release until it has been tested with a real model. Ticked items exist on that branch only.
+
 - [x] `synth chat`: a small agent loop that uses the same tools as the MCP server, with an app-level approval prompt
 - [x] Provider adapters: Anthropic, OpenAI, and OpenAI-compatible local servers (Ollama, vLLM)
 - [ ] Vision self-check: the agent looks at preview overlays and fixes the spec (bad exposure, objects out of view)
