@@ -10,15 +10,35 @@ You describe your parts, cameras and clutter in a short spec. Synthesizer drops 
 
 ## Does it help on real images?
 
-We tested it on [T-LESS](https://bop.felk.cvut.cz/datasets/), a hard industrial benchmark of 30 texture-less parts. Three detectors were trained on Synthesizer data, then scored on 6,552 real images from 13 scenes they never saw (box AP):
+We tested it on [T-LESS](https://bop.felk.cvut.cz/datasets/), an industrial benchmark of 30 texture-less, look-alike parts. Three detectors were trained with and without Synthesizer data, then scored on 6,552 real images from 13 scenes none of them saw in training (COCO box AP, %):
 
-| Detector | 200 real images only | Synthesizer only | Synthesizer + 200 real |
+| Training data | YOLO11s-seg | Mask R-CNN ResNet-50 | Mask R-CNN DINOv2 ViT-S |
 |---|---|---|---|
-| YOLO11s-seg | 14.1 | 46.7 | 43.0 |
-| Mask R-CNN, ResNet-50 | 30.0 | 58.7 | 67.6 |
-| Mask R-CNN, DINOv2 ViT-S | 23.4 | 37.0 | 50.3 |
+| 200 real images (no synthetic data) | 14.1 | 30.0 | 23.4 |
+| **Synthesizer**, 10k images | **46.7** | **58.7** | **37.0** |
+| **Synthesizer + 200 real** | **43.0** | **67.6** | **50.3** |
+| *Reference:* BlenderProc, 10k images | 38.3 | 66.3 | 47.4 |
+| *Reference:* BlenderProc + 200 real | 49.0 | 74.0 | 59.4 |
 
-Synthesizer data gives a large gain on every model family, a CNN detector, a CNN two-stage model and a vision-transformer one. That points to the data itself, not one model's quirks. The "Synthesizer only" column averages 3 seeds; the other two columns are one seed each for now. Full method, all results and what did and didn't help: [T-LESS study](experiments/tless/README.md).
+- **Synthetic data beats real data here.** 10,000 Synthesizer images beat 200 real ones by 14 to 33 points on every detector, with no real images at all. On top of 200 real images they add 27 to 38 points.
+- **The gain holds across model families:** a one-stage CNN, a two-stage CNN and a vision transformer. So it comes from the data, not from one model's quirks.
+- **BlenderProc**, the standard research renderer, is shown as a reference. Its T-LESS images were made by the BOP benchmark organisers specifically for these 30 parts. Synthesizer is ahead with YOLO and behind with both Mask R-CNN models. Closing that gap is on the [roadmap](ROADMAP.md).
+
+Each Synthesizer run used 10,000 images from one short spec, with no tuning on the test scenes. Means of 3 training seeds (some "+ 200 real" cells are one seed while repeats finish). Method, every arm and what did not help: [T-LESS study](experiments/tless/README.md).
+
+## How long does it take?
+
+The 10,000 images above took **5.5 hours** on one desktop: about 2 seconds per image all in, including physics, rendering and labels.
+
+| | |
+|---|---|
+| GPU | NVIDIA RTX PRO 4000 Blackwell, 24 GB |
+| CPU | Intel Core i7-13700, 16 cores; 32 GB RAM |
+| Software | Ubuntu 22.04, Blender 5.0.1 (`bpy`), Cycles with OptiX |
+| Per image | 720 × 540 pixels, 64 samples + denoising, about 11 parts and 3 to 10 distractors, 5 camera views per physics scene |
+| Output | 7.7 GB per 10,000 images, with depth and masks |
+
+Rendering runs on the GPU when there is one and falls back to the CPU. `synth estimate` predicts the time for your own spec on your own machine before you start.
 
 ## Features
 

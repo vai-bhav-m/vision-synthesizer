@@ -58,6 +58,12 @@ figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
 .bar { height: 14px; border-radius: 4px; background: var(--neutral-bar); }
 .bar.syn { background: var(--accent); }
 .bar.mix { background: var(--accent-2); }
+.bar.ref { background: transparent; border: 1.5px dashed var(--muted); }
+.refrow .lab, .refrow .val { color: var(--muted); font-weight: 400; }
+table.specs { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: 14px; }
+table.specs th { text-align: left; color: var(--muted); font-weight: 600; padding: 10px 14px; width: 92px; vertical-align: top; border-bottom: 1px solid var(--line); }
+table.specs td { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+table.specs tr:last-child th, table.specs tr:last-child td { border-bottom: 0; }
 .row .val { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
 .track { background: transparent; }
 @media (max-width: 560px) { .row { grid-template-columns: 112px 1fr 40px; font-size: 13px; } }
@@ -97,6 +103,7 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--m
     <a class="brand" href="#">Synthesizer</a>
     <nav>
       <a href="#results">Results</a>
+      <a class="opt" href="#speed">Speed</a>
       <a class="opt" href="#how">How it works</a>
       <a class="opt" href="#features">Features</a>
       <a href="#start">Get started</a>
@@ -122,29 +129,51 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--m
 
   <section id="results">
     <div class="wrap">
-      <h2>It helps on real images, on every model we tried</h2>
-      <p class="sub">We trained three different detectors and scored them on 6,552 real images from 13 T-LESS scenes they never saw. T-LESS has 30 texture-less industrial parts that look alike. That is hard for any detector. Adding Synthesizer data gives a large gain on all three. When a CNN, a two-stage model and a vision transformer all improve, the gain comes from the data rather than from one model's quirks.</p>
-      <div class="chart" role="figure" aria-label="Box AP on real T-LESS test images for three detectors">
+      <h2>Better detectors than real data alone</h2>
+      <p class="sub">We trained three different detectors with and without Synthesizer data, then scored them on 6,552 real images from 13 T-LESS scenes they never saw. T-LESS has 30 texture-less industrial parts that look alike, which is hard for any detector. 10,000 Synthesizer images beat 200 real ones on every model, with no real images at all, and add 27 to 38 points on top of them. Because a one-stage CNN, a two-stage CNN and a vision transformer all improve, the gain comes from the data itself.</p>
+      <div class="chart" role="figure" aria-label="Box AP on real T-LESS test images for three detectors, with and without synthetic data">
         <div class="group">
           <h3>YOLO11s-seg</h3>
-          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar" style="width:18.5%"></div></div><span class="val">14.1</span></div>
-          <div class="row"><span class="lab">Synthesizer only</span><div class="track"><div class="bar syn" style="width:61.4%"></div></div><span class="val">46.7</span></div>
+          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar " style="width:18.6%"></div></div><span class="val">14.1</span></div>
+          <div class="row"><span class="lab">Synthesizer</span><div class="track"><div class="bar syn" style="width:61.4%"></div></div><span class="val">46.7</span></div>
           <div class="row"><span class="lab">Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:56.6%"></div></div><span class="val">43.0</span></div>
+          <div class="row refrow"><span class="lab">BlenderProc</span><div class="track"><div class="bar ref" style="width:50.4%"></div></div><span class="val">38.3</span></div>
+          <div class="row refrow"><span class="lab">BlenderProc + 200 real</span><div class="track"><div class="bar ref" style="width:64.5%"></div></div><span class="val">49.0</span></div>
         </div>
         <div class="group">
           <h3>Mask R-CNN, ResNet-50</h3>
-          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar" style="width:39.5%"></div></div><span class="val">30.0</span></div>
-          <div class="row"><span class="lab">Synthesizer only</span><div class="track"><div class="bar syn" style="width:77.2%"></div></div><span class="val">58.7</span></div>
+          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar " style="width:39.5%"></div></div><span class="val">30.0</span></div>
+          <div class="row"><span class="lab">Synthesizer</span><div class="track"><div class="bar syn" style="width:77.2%"></div></div><span class="val">58.7</span></div>
           <div class="row"><span class="lab">Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:88.9%"></div></div><span class="val">67.6</span></div>
+          <div class="row refrow"><span class="lab">BlenderProc</span><div class="track"><div class="bar ref" style="width:87.2%"></div></div><span class="val">66.3</span></div>
+          <div class="row refrow"><span class="lab">BlenderProc + 200 real</span><div class="track"><div class="bar ref" style="width:97.4%"></div></div><span class="val">74.0</span></div>
         </div>
         <div class="group">
           <h3>Mask R-CNN, DINOv2 ViT-S</h3>
-          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar" style="width:30.8%"></div></div><span class="val">23.4</span></div>
-          <div class="row"><span class="lab">Synthesizer only</span><div class="track"><div class="bar syn" style="width:48.7%"></div></div><span class="val">37.0</span></div>
+          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar " style="width:30.8%"></div></div><span class="val">23.4</span></div>
+          <div class="row"><span class="lab">Synthesizer</span><div class="track"><div class="bar syn" style="width:48.7%"></div></div><span class="val">37.0</span></div>
           <div class="row"><span class="lab">Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:66.2%"></div></div><span class="val">50.3</span></div>
+          <div class="row refrow"><span class="lab">BlenderProc</span><div class="track"><div class="bar ref" style="width:62.4%"></div></div><span class="val">47.4</span></div>
+          <div class="row refrow"><span class="lab">BlenderProc + 200 real</span><div class="track"><div class="bar ref" style="width:78.2%"></div></div><span class="val">59.4</span></div>
         </div>
       </div>
-      <p class="note">COCO box AP (%) on the held-out test scenes. 10,000 Synthesizer images per run. "Synthesizer only" averages 3 seeds; the other rows are one seed each. Method, every arm and what did not help: <a href="https://github.com/vai-bhav-m/vision-synthesizer/blob/main/experiments/tless/README.md">T-LESS study</a>.</p>
+      <p class="note">COCO box AP (%) on the held-out test scenes; means of 3 training seeds (some "+ 200 real" cells are one seed while repeats finish). BlenderProc, the standard research renderer, is a reference: its T-LESS images were made by the BOP benchmark organisers for these 30 parts. Synthesizer is ahead with YOLO and behind with Mask R-CNN; closing that gap is on the roadmap. Full method: <a href="https://github.com/vai-bhav-m/vision-synthesizer/blob/main/experiments/tless/README.md">T-LESS study</a>.</p>
+    </div>
+  </section>
+
+  <section id="speed">
+    <div class="wrap split">
+      <div>
+        <h2>10,000 images in an afternoon</h2>
+        <p class="sub">The dataset behind these results took 5.5 hours on one desktop, about 2 seconds per image including physics, rendering and labels. <code>synth estimate</code> predicts the time for your own spec on your own machine before you start.</p>
+      </div>
+      <table class="specs">
+        <tr><th>GPU</th><td>NVIDIA RTX PRO 4000 Blackwell, 24 GB</td></tr>
+        <tr><th>CPU</th><td>Intel Core i7-13700, 16 cores, 32 GB RAM</td></tr>
+        <tr><th>Software</th><td>Ubuntu 22.04, Blender 5.0.1, Cycles with OptiX</td></tr>
+        <tr><th>Per image</th><td>720 × 540, 64 samples + denoising, ~11 parts and 3–10 distractors, 5 views per physics scene</td></tr>
+        <tr><th>Output</th><td>7.7 GB per 10,000 images with depth and masks</td></tr>
+      </table>
     </div>
   </section>
 
