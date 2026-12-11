@@ -98,6 +98,16 @@ claude mcp add synthesizer -- $(which python) -m synthesizer.cli mcp --workspace
 
 Then ask, for example: *"Here's my bracket STL in ~/synth-workspace/assets. Make 2000 bin-picking images with an overhead and a wrist camera."* See [docs/mcp.md](docs/mcp.md) for other clients and the safety model.
 
+## Limitations
+
+- **Tested on one benchmark so far.** T-LESS has matte, texture-less plastic parts. Shiny metal, transparent and very thin parts are untested.
+- **Behind BlenderProc on Mask R-CNN.** On T-LESS, BlenderProc's purpose-made images still score 8 to 10 points higher with both Mask R-CNN models.
+- **Rigid parts only.** No cables, bags, cloth or other deformable objects.
+- **You need a 3D mesh of each part** as STL, OBJ, PLY or glTF. STEP and IGES import is planned. Photo-to-3D needs your own GPU server, and its upstream model asks for 32 GB of VRAM or more.
+- **Simple camera model.** A pinhole camera with your intrinsics and pixel noise. No lens distortion or motion blur yet, so compare against undistorted images.
+- **How you mix in real images matters.** With YOLO, 200 real images mixed in at about 20% of training samples scored a little lower than synthetic images alone. Both Mask R-CNN models gained.
+- **Tested on Linux with an NVIDIA GPU.** Blender supports AMD, Intel and Apple GPUs and the CPU, and Synthesizer uses them, but we have not benchmarked them.
+
 ## Upcoming
 
 - **Built-in assistant:** `synth chat` in the terminal and `synth ui` in the browser, with Claude, OpenAI or a local model. Written, being tested.

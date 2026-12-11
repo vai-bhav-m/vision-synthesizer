@@ -275,6 +275,22 @@ synth generate bin_picking.yaml</code></pre>
     </div>
   </section>
 
+  <section id="limits">
+    <div class="wrap">
+      <h2>Limitations</h2>
+      <p class="sub">What we have not shown yet, so you can judge whether it fits your parts.</p>
+      <ul class="plain">
+        <li><strong>Tested on one benchmark so far.</strong> T-LESS has matte, texture-less plastic parts. Shiny metal, transparent and very thin parts are untested.</li>
+        <li><strong>Behind BlenderProc on Mask R-CNN.</strong> On T-LESS, BlenderProc's purpose-made images still score 8 to 10 points higher with both Mask R-CNN models.</li>
+        <li><strong>Rigid parts only.</strong> No cables, bags, cloth or other deformable objects.</li>
+        <li><strong>You need a 3D mesh of each part</strong> as STL, OBJ, PLY or glTF. STEP and IGES import is planned. Photo-to-3D needs your own GPU server, and its upstream model asks for 32 GB of VRAM or more.</li>
+        <li><strong>Simple camera model.</strong> A pinhole camera with your intrinsics and pixel noise. No lens distortion or motion blur yet, so compare against undistorted images.</li>
+        <li><strong>How you mix in real images matters.</strong> With YOLO, 200 real images mixed in at about 20% of training samples scored a little lower than synthetic images alone. Both Mask R-CNN models gained.</li>
+        <li><strong>Tested on Linux with an NVIDIA GPU.</strong> Blender supports AMD, Intel and Apple GPUs and the CPU, and Synthesizer uses them, but we have not benchmarked them.</li>
+      </ul>
+    </div>
+  </section>
+
   <section id="upcoming">
     <div class="wrap">
       <h2>Upcoming</h2>
