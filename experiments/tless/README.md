@@ -5,11 +5,12 @@ instance-segmentation models better on **real** photos. Synthetic data is only u
 if it transfers to real cameras, so every model here is scored on real images it never
 saw during training.
 
-> **Status:** all arms run once (n = 1 seed). Short answer: yes. Synthesizer data
-> mixed with 200 real images adds 23–36 box AP over the real images alone, on a CNN and
-> a ViT. It still trails BlenderProc's PBR set by 8–11 AP, and the diagnostics point
-> at clutter density as the next thing to fix. Tables in [results.md](results.md) are
-> regenerated from the run folders by `collect_results.py`. See [Limitations](#limitations).
+> **Status:** short answer: yes. With 200 real images, adding 10k Synthesizer images
+> raises box AP by 27–36 points on all three models (3 seeds each), and Synthesizer data
+> alone beats the 200 real images by 14–32. It still trails BlenderProc's PBR set with
+> Mask R-CNN by 6–10 AP. Tables in [results.md](results.md) are regenerated from the run
+> folders by `collect_results.py`; rows with n = 1 are early arms that were not repeated.
+> See [learnings.md](learnings.md#19-with-vs-without-synthesizer-data-3-seeds-generation-time-on-an-idle-machine) and [Limitations](#limitations).
 
 ![Training images from each source next to real T-LESS test images](samples.jpg)
 
@@ -289,9 +290,9 @@ and `--eval-only` to re-score a finished run from its saved weights.
 
 ## Limitations
 
-- **Seeds:** rows marked n = 1 come from a single training run. Differences of a few AP
-  points may be noise. The headline comparisons will be repeated with three seeds and
-  reported as mean ± std.
+- **Seeds:** the headline arms (real only, `dense3`, `dense3` + real, BlenderProc with and
+  without real) have 3 seeds each, reported as mean ± std. Rows marked n = 1 come from a
+  single training run; differences of a few AP points there may be noise.
 - **One benchmark, one task:** T-LESS is table-top clutter seen by a structured-light
   sensor, not dense bin picking with a stereo camera, and only detection and instance
   segmentation are measured here, not 6D pose. A result here suggests the method

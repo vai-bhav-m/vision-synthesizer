@@ -27,6 +27,11 @@ ARMS = {
     "tuned+real200": [("tuned_10k", 1), ("real_200", 12)],
     "dense3": [("dense3_10k", 1)],
     "dense3+real200": [("dense3_10k", 1), ("real_200", 12)],
+    # data-needs curve: fewer synthetic images, fewer real images (real_50 is a subset of real_200)
+    "dense3_1k": [("dense3_1k", 1)],
+    "dense3_3k": [("dense3_3k", 1)],
+    "real50": [("real_50", 1)],
+    "dense3+real50": [("dense3_10k", 1), ("real_50", 48)],
     "pbr": [("pbr_10k", 1)],
     "pbr+real200": [("pbr_10k", 1), ("real_200", 12)],
 }

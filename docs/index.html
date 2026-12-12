@@ -218,34 +218,34 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--m
   <section id="results">
     <div class="wrap">
       <h2>Better detectors than real data alone</h2>
-      <p class="sub">We trained three different detectors with and without Synthesizer data, then scored them on 6,552 real images from 13 T-LESS scenes they never saw. T-LESS has 30 texture-less industrial parts that look alike, which is hard for any detector. 10,000 Synthesizer images beat 200 real ones on every model, with no real images at all, and add 27 to 38 points on top of them. Because a one-stage CNN, a two-stage CNN and a vision transformer all improve, the gain comes from the data itself.</p>
+      <p class="sub">We trained three different detectors with and without Synthesizer data, then scored them on 6,552 real images from 13 T-LESS scenes they never saw. T-LESS has 30 texture-less industrial parts that look alike, which is hard for any detector. 10,000 Synthesizer images beat 200 real ones on every model, with no real images at all, and add 27 to 36 points on top of them. Because a one-stage CNN, a two-stage CNN and a vision transformer all improve, the gain comes from the data itself.</p>
       <div class="chart" role="figure" aria-label="Box AP on real T-LESS test images for three detectors, with and without synthetic data">
         <div class="group">
           <h3>YOLO11s-seg</h3>
-          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar " style="width:18.6%"></div></div><span class="val">14.1</span></div>
+          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar " style="width:20.0%"></div></div><span class="val">15.2</span></div>
           <div class="row"><span class="lab">Synthesizer</span><div class="track"><div class="bar syn" style="width:61.4%"></div></div><span class="val">46.7</span></div>
-          <div class="row"><span class="lab">Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:56.6%"></div></div><span class="val">43.0</span></div>
+          <div class="row"><span class="lab">Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:57.6%"></div></div><span class="val">43.8</span></div>
           <div class="row refrow"><span class="lab">BlenderProc</span><div class="track"><div class="bar ref" style="width:50.4%"></div></div><span class="val">38.3</span></div>
           <div class="row refrow"><span class="lab">BlenderProc + 200 real</span><div class="track"><div class="bar ref" style="width:64.5%"></div></div><span class="val">49.0</span></div>
         </div>
         <div class="group">
           <h3>Mask R-CNN, ResNet-50</h3>
-          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar " style="width:39.5%"></div></div><span class="val">30.0</span></div>
+          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar " style="width:40.8%"></div></div><span class="val">31.0</span></div>
           <div class="row"><span class="lab">Synthesizer</span><div class="track"><div class="bar syn" style="width:77.2%"></div></div><span class="val">58.7</span></div>
-          <div class="row"><span class="lab">Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:88.9%"></div></div><span class="val">67.6</span></div>
+          <div class="row"><span class="lab">Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:88.6%"></div></div><span class="val">67.3</span></div>
           <div class="row refrow"><span class="lab">BlenderProc</span><div class="track"><div class="bar ref" style="width:87.2%"></div></div><span class="val">66.3</span></div>
-          <div class="row refrow"><span class="lab">BlenderProc + 200 real</span><div class="track"><div class="bar ref" style="width:97.4%"></div></div><span class="val">74.0</span></div>
+          <div class="row refrow"><span class="lab">BlenderProc + 200 real</span><div class="track"><div class="bar ref" style="width:96.8%"></div></div><span class="val">73.6</span></div>
         </div>
         <div class="group">
           <h3>Mask R-CNN, DINOv2 ViT-S</h3>
-          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar " style="width:30.8%"></div></div><span class="val">23.4</span></div>
+          <div class="row"><span class="lab">200 real only</span><div class="track"><div class="bar " style="width:30.9%"></div></div><span class="val">23.5</span></div>
           <div class="row"><span class="lab">Synthesizer</span><div class="track"><div class="bar syn" style="width:48.7%"></div></div><span class="val">37.0</span></div>
-          <div class="row"><span class="lab">Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:66.2%"></div></div><span class="val">50.3</span></div>
+          <div class="row"><span class="lab">Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:66.4%"></div></div><span class="val">50.5</span></div>
           <div class="row refrow"><span class="lab">BlenderProc</span><div class="track"><div class="bar ref" style="width:62.4%"></div></div><span class="val">47.4</span></div>
-          <div class="row refrow"><span class="lab">BlenderProc + 200 real</span><div class="track"><div class="bar ref" style="width:78.2%"></div></div><span class="val">59.4</span></div>
+          <div class="row refrow"><span class="lab">BlenderProc + 200 real</span><div class="track"><div class="bar ref" style="width:77.5%"></div></div><span class="val">58.9</span></div>
         </div>
       </div>
-      <p class="note">COCO box AP (%) on the held-out test scenes; means of 3 training seeds (some "+ 200 real" cells are one seed while repeats finish). BlenderProc, the standard research renderer, is a reference: its T-LESS images were made by the BOP benchmark organisers for these 30 parts. Synthesizer is ahead with YOLO and behind with Mask R-CNN; closing that gap is on the roadmap. Full method: <a href="https://github.com/vai-bhav-m/vision-synthesizer/blob/main/experiments/tless/README.md">T-LESS study</a>.</p>
+      <p class="note">COCO box AP (%) on the held-out test scenes; means of 3 training seeds. BlenderProc, the standard research renderer, is a reference: its T-LESS images were made by the BOP benchmark organisers for these 30 parts. Synthesizer is ahead with YOLO and 6 to 10 points behind with Mask R-CNN; closing that gap is on the roadmap. Full method: <a href="https://github.com/vai-bhav-m/vision-synthesizer/blob/main/experiments/tless/README.md">T-LESS study</a>.</p>
     </div>
   </section>
 
@@ -253,13 +253,14 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--m
     <div class="wrap split">
       <div>
         <h2>10,000 images in an afternoon</h2>
-        <p class="sub">The dataset behind these results took 5.5 hours on one desktop, about 2 seconds per image including physics, rendering and labels. <code>synth estimate</code> predicts the time for your own spec on your own machine before you start.</p>
+        <p class="sub">On one desktop GPU it takes about 1.2 seconds per image, including physics, rendering and labels, so 10,000 images take under 4 hours. Preparing the part meshes takes a one-time 21 minutes for the 30 T-LESS parts. With no GPU, expect about 7 seconds per image. <code>synth estimate</code> predicts the time for your own spec on your own machine before you start.</p>
       </div>
       <table class="specs">
         <tr><th>GPU</th><td>NVIDIA RTX PRO 4000 Blackwell, 24 GB</td></tr>
         <tr><th>CPU</th><td>Intel Core i7-13700, 16 cores, 32 GB RAM</td></tr>
         <tr><th>Software</th><td>Ubuntu 22.04, Blender 5.0.1, Cycles with OptiX</td></tr>
         <tr><th>Per image</th><td>720 × 540, 64 samples + denoising, ~11 parts and 3–10 distractors, 5 views per physics scene</td></tr>
+        <tr><th>Time</th><td>1.2 s per image on the GPU, 7.2 s on the CPU alone; 21 min once to prepare 30 parts</td></tr>
         <tr><th>Output</th><td>7.7 GB per 10,000 images with depth and masks</td></tr>
       </table>
     </div>
@@ -367,7 +368,7 @@ synth generate bin_picking.yaml</code></pre>
       <p class="sub">What we have not shown yet, so you can judge whether it fits your parts.</p>
       <ul class="plain">
         <li><strong>Tested on one benchmark so far.</strong> T-LESS has matte, texture-less plastic parts. Shiny metal, transparent and very thin parts are untested.</li>
-        <li><strong>Behind BlenderProc on Mask R-CNN.</strong> On T-LESS, BlenderProc's purpose-made images still score 8 to 10 points higher with both Mask R-CNN models.</li>
+        <li><strong>Behind BlenderProc on Mask R-CNN.</strong> On T-LESS, BlenderProc's purpose-made images still score 6 to 10 points higher with both Mask R-CNN models.</li>
         <li><strong>Rigid parts only.</strong> No cables, bags, cloth or other deformable objects.</li>
         <li><strong>You need a 3D mesh of each part</strong> as STL, OBJ, PLY or glTF. STEP and IGES import is planned. Photo-to-3D needs your own GPU server, and its upstream model asks for 32 GB of VRAM or more.</li>
         <li><strong>Simple camera model.</strong> A pinhole camera with your intrinsics and pixel noise. No lens distortion or motion blur yet, so compare against undistorted images.</li>

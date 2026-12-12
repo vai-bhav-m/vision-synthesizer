@@ -400,6 +400,34 @@ With 200 real images (1 seed): YOLO 43.0, R50 67.6, ViT-S 50.3, against 39.2, 66
   BlenderProc's in ways not yet tested: its room of textured walls around the parts,
   real-object distractors, and its part poses (many lie in unstable, tilted poses).
 
+### 19. With vs without Synthesizer data, 3 seeds; generation time on an idle machine
+Box AP on the 13 test scenes, mean ± std of 3 seeds for every cell:
+
+| | YOLO | R50 | ViT-S |
+|---|---|---|---|
+| 200 real only | 15.2 ± 1.0 | 31.0 ± 0.9 | 23.5 ± 1.3 |
+| dense3 only | 46.7 ± 1.5 | 58.7 ± 0.6 | 37.0 ± 1.2 |
+| dense3 + 200 real | 43.8 ± 1.2 | 67.3 ± 0.3 | 50.5 ± 0.7 |
+| BlenderProc only | 38.3 ± 1.4 | 66.3 ± 0.8 | 47.4 ± 1.3 |
+| BlenderProc + 200 real | 49.0 ± 2.6 | 73.6 ± 0.5 | 58.9 ± 0.6 |
+
+- **The product bar holds over seeds.** Synthesizer data alone beats 200 real images by
+  +31.5 / +27.7 / +13.5; added to them it gives +28.6 / +36.3 / +27.0. Every gap is more
+  than ten times the seed spread. The one-seed numbers moved by at most 1.1 AP.
+- **YOLO still prefers synthetic data alone** (43.8 with real vs 46.7 without), on every
+  seed. Both Mask R-CNN models gain 9–14 points from the same 200 real images. The ~20%
+  real mix suits Mask R-CNN's schedule, not YOLO's; BlenderProc + real does gain with
+  YOLO, so the mix ratio, not the real images, is the likely cause.
+- **Gap to BlenderProc with real images**: 6.3 (R50) and 8.4 (ViT-S), slightly smaller
+  than on synthetic data alone (7.6, 10.4).
+- **Generation time (idle machine, `tless_dense3` spec, RTX PRO 4000 Blackwell + i7-13700):**
+  preparing the 30 T-LESS meshes (convex decomposition, once per dataset) took 21 min
+  on the CPU. After that, 200 images (40 physics scenes × 5 views) took 244 s on the GPU,
+  **1.2 s per image** all in (render alone 0.97 s), and 20 images took 144 s with
+  `device: cpu`, **7.2 s per image** (render 6.9 s). So 10k images is about 3.7 h on the
+  GPU and about 20 h on the CPU alone. The 10k set used in the study took 5.5 h because
+  the GPU was training models at the same time.
+
 ## Next experiments
 
 **Goal (when to stop iterating):** a generator change ships as a recommended default only
@@ -414,17 +442,17 @@ BlenderProc. BlenderProc stays in the tables as a reference point only.
 
 **Status:** a shippable baseline exists (`dense3`, observation 18). The Mask R-CNN gap to
 BlenderProc (8-10 AP) is parked as later work, not a blocker. Against the product bar,
-`dense3` already wins by a wide margin on every model (box AP, test scenes):
+`dense3` wins by a wide margin on every model (box AP, test scenes, 3 seeds each,
+observation 19):
 
 | model | 200 real only | dense3 only | dense3 + 200 real |
 |---|---|---|---|
-| YOLO11s-seg | 14.1 | 46.7 | 43.0 |
-| Mask R-CNN R50 | 30.0 | 58.7 | 67.6 |
-| Mask R-CNN ViT-S | 23.4 | 37.0 | 50.3 |
+| YOLO11s-seg | 15.2 | 46.7 | 43.8 |
+| Mask R-CNN R50 | 31.0 | 58.7 | 67.3 |
+| Mask R-CNN ViT-S | 23.5 | 37.0 | 50.5 |
 
-The real-only and `+ 200 real` rows are one seed each; repeating them with 3 seeds would
-make the claim publication-grade, but no seed spread seen so far (about ±2 AP) comes close
-to these gaps.
+Running (round 9): how much data is needed. 1k and 3k `dense3` images, 50 real images
+alone and with 10k `dense3`, all three models, 3 seeds.
 
 Later candidates: distractor meshes instead of primitives, objects inside a textured box
 (BlenderProc's room), real-photo table textures.
