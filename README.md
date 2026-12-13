@@ -85,6 +85,24 @@ We tested it on [T-LESS](https://bop.felk.cvut.cz/datasets/), an industrial benc
 
 Each Synthesizer run used 10,000 images from one short spec, with no tuning on the test scenes. Means of 3 training seeds; seed-to-seed spread is 0.3 to 2.6 points. Method, every arm and what did not help: [T-LESS study](experiments/tless/README.md).
 
+## How much data do you need?
+
+Box AP on the same real test images, means of 3 training seeds:
+
+| Training data | YOLO11s-seg | Mask R-CNN R50 | Mask R-CNN ViT-S |
+|---|---|---|---|
+| 50 real | 13.1 | 25.6 | 15.2 |
+| 200 real | 15.2 | 31.0 | 23.5 |
+| 1k Synthesizer | 30.8 | 46.2 | 25.6 |
+| 3k Synthesizer | 38.5 | 54.8 | 33.1 |
+| 10k Synthesizer | 46.7 | 58.7 | 37.0 |
+| 10k Synthesizer + 50 real | 40.8 | 66.5 | 46.9 |
+| 10k Synthesizer + 200 real | 43.8 | 67.3 | 50.5 |
+
+- **Start small.** 1,000 Synthesizer images, about 20 minutes of rendering, already beat 200 hand-labelled real images on every detector.
+- **More keeps helping.** Going from 3k to 10k images still adds 4 to 8 points, so larger sets are worth trying.
+- **A few real images go a long way.** With Mask R-CNN, 50 real images on top of synthetic data give most of the gain of 200.
+
 ## How long does it take?
 
 On one desktop GPU, Synthesizer makes about **one image every 1.2 seconds**, including physics, rendering and labels, so 10,000 images take **under 4 hours**. Before the first image, it prepares each part's collision shapes once: 21 minutes for the 30 T-LESS parts. Without a GPU, expect about 7 seconds per image.
@@ -118,7 +136,7 @@ Rendering runs on the GPU when there is one and falls back to the CPU. `synth es
 - **Rigid parts only.** No cables, bags, cloth or other deformable objects.
 - **You need a 3D mesh of each part** as STL, OBJ, PLY or glTF. STEP and IGES import is planned. Photo-to-3D needs your own GPU server, and its upstream model asks for 32 GB of VRAM or more.
 - **Simple camera model.** A pinhole camera with your intrinsics and pixel noise. No lens distortion or motion blur yet, so compare against undistorted images.
-- **How you mix in real images matters.** With YOLO, 200 real images mixed in at about 20% of training samples scored a little lower than synthetic images alone. Both Mask R-CNN models gained.
+- **How you mix in real images matters.** With YOLO, real images mixed in at about 20% of training samples (50 or 200 of them) scored lower than synthetic images alone. Both Mask R-CNN models gained.
 - **Tested on Linux with an NVIDIA GPU.** Blender supports AMD, Intel and Apple GPUs and the CPU, and Synthesizer uses them, but we have not benchmarked them.
 
 ## Upcoming

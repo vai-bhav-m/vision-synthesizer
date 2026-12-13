@@ -97,6 +97,13 @@ table.specs tr:last-child th, table.specs tr:last-child td { border-bottom: 0; }
 @media (max-width: 860px) { .steps { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 480px) { .steps { grid-template-columns: 1fr; } }
 
+table.grid { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: 14px; font-variant-numeric: tabular-nums; }
+table.grid th, table.grid td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: right; }
+table.grid th:first-child, table.grid td:first-child { text-align: left; }
+table.grid thead th { color: var(--muted); font-weight: 600; }
+table.grid tr:last-child td { border-bottom: 0; }
+table.grid tr.hl td { font-weight: 600; }
+.tablewrap { overflow-x: auto; }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
 @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
 pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; overflow-x: auto; font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin: 0; }
@@ -249,6 +256,28 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--m
     </div>
   </section>
 
+  <section id="data">
+    <div class="wrap">
+      <h2>How much data do you need?</h2>
+      <p class="sub">Even 1,000 Synthesizer images, about 20 minutes of rendering, beat 200 hand-labelled real images on all three detectors. Accuracy keeps rising up to 10,000 images. If you have a few real images, add them: with Mask R-CNN, 50 real images on top of synthetic data give most of the gain of 200.</p>
+      <div class="tablewrap">
+      <table class="grid">
+        <thead><tr><th>Training data</th><th>YOLO11s-seg</th><th>Mask R-CNN R50</th><th>Mask R-CNN ViT-S</th></tr></thead>
+        <tbody>
+          <tr><td>50 real</td><td>13.1</td><td>25.6</td><td>15.2</td></tr>
+          <tr><td>200 real</td><td>15.2</td><td>31.0</td><td>23.5</td></tr>
+          <tr class="hl"><td>1k Synthesizer</td><td>30.8</td><td>46.2</td><td>25.6</td></tr>
+          <tr class="hl"><td>3k Synthesizer</td><td>38.5</td><td>54.8</td><td>33.1</td></tr>
+          <tr class="hl"><td>10k Synthesizer</td><td>46.7</td><td>58.7</td><td>37.0</td></tr>
+          <tr class="hl"><td>10k Synthesizer + 50 real</td><td>40.8</td><td>66.5</td><td>46.9</td></tr>
+          <tr class="hl"><td>10k Synthesizer + 200 real</td><td>43.8</td><td>67.3</td><td>50.5</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="note">COCO box AP (%) on the same 6,552 held-out real T-LESS images, means of 3 training seeds. YOLO scores lower when real images are mixed in; see Limitations.</p>
+    </div>
+  </section>
+
   <section id="speed">
     <div class="wrap split">
       <div>
@@ -372,7 +401,7 @@ synth generate bin_picking.yaml</code></pre>
         <li><strong>Rigid parts only.</strong> No cables, bags, cloth or other deformable objects.</li>
         <li><strong>You need a 3D mesh of each part</strong> as STL, OBJ, PLY or glTF. STEP and IGES import is planned. Photo-to-3D needs your own GPU server, and its upstream model asks for 32 GB of VRAM or more.</li>
         <li><strong>Simple camera model.</strong> A pinhole camera with your intrinsics and pixel noise. No lens distortion or motion blur yet, so compare against undistorted images.</li>
-        <li><strong>How you mix in real images matters.</strong> With YOLO, 200 real images mixed in at about 20% of training samples scored a little lower than synthetic images alone. Both Mask R-CNN models gained.</li>
+        <li><strong>How you mix in real images matters.</strong> With YOLO, real images mixed in at about 20% of training samples (50 or 200 of them) scored lower than synthetic images alone. Both Mask R-CNN models gained.</li>
         <li><strong>Tested on Linux with an NVIDIA GPU.</strong> Blender supports AMD, Intel and Apple GPUs and the CPU, and Synthesizer uses them, but we have not benchmarked them.</li>
       </ul>
     </div>

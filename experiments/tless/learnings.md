@@ -428,6 +428,30 @@ Box AP on the 13 test scenes, mean ± std of 3 seeds for every cell:
   GPU and about 20 h on the CPU alone. The 10k set used in the study took 5.5 h because
   the GPU was training models at the same time.
 
+### 20. How much data is needed (3 seeds, test scenes)
+Box AP, mean of 3 seeds; `dense3` spec throughout:
+
+| | YOLO | R50 | ViT-S |
+|---|---|---|---|
+| 50 real | 13.1 | 25.6 | 15.2 |
+| 200 real | 15.2 | 31.0 | 23.5 |
+| 1k Synthesizer | 30.8 | 46.2 | 25.6 |
+| 3k Synthesizer | 38.5 | 54.8 | 33.1 |
+| 10k Synthesizer | 46.7 | 58.7 | 37.0 |
+| 10k Synthesizer + 50 real | 40.8 | 66.5 | 46.9 |
+| 10k Synthesizer + 200 real | 43.8 | 67.3 | 50.5 |
+
+- **1k synthetic images already beat 200 real ones** on every model: +15.6 (YOLO), +15.2
+  (R50), +2.1 (ViT-S, close to the seed spread). 1k images take about 20 minutes to render.
+- **Not saturated at 10k.** 3k → 10k still adds 8.2 / 3.9 / 3.9 points, so larger sets are
+  likely to help further, most of all for YOLO.
+- **A few real images go a long way with Mask R-CNN.** 50 real images on top of 10k
+  synthetic give 90% (R50) and 74% (ViT-S) of the gain that 200 real images give.
+- **YOLO again drops when real images are mixed in** (40.8 with 50 real, 43.8 with 200, 46.7
+  without). With 50 real images each one is repeated 48 times to reach ~20% of samples,
+  and the drop is bigger, which supports the mixing ratio as the cause (observation 19).
+  A lower real share for YOLO is worth a test.
+
 ## Next experiments
 
 **Goal (when to stop iterating):** a generator change ships as a recommended default only
@@ -451,8 +475,8 @@ observation 19):
 | Mask R-CNN R50 | 31.0 | 58.7 | 67.3 |
 | Mask R-CNN ViT-S | 23.5 | 37.0 | 50.5 |
 
-Running (round 9): how much data is needed. 1k and 3k `dense3` images, 50 real images
-alone and with 10k `dense3`, all three models, 3 seeds.
+How much data is needed: observation 20. Next for YOLO: a lower real-image share
+(for example 5% instead of 20%) to see whether real images then add on top of synthetic.
 
 Later candidates: distractor meshes instead of primitives, objects inside a textured box
 (BlenderProc's room), real-photo table textures.
