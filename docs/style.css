@@ -138,4 +138,22 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--m
 .row .lab { line-height: 1.25; }
 details.tableview { margin-top: 14px; font-size: 14px; }
 details.tableview summary { cursor: pointer; color: var(--accent); margin-bottom: 10px; }
-.tiles.t2 { max-width: 900px; }
+.tiles.t2 { max-width: 900px; margin-left: auto; margin-right: auto; }
+.curves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 16px 8px; }
+@media (max-width: 760px) { .curves { grid-template-columns: minmax(0, 1fr); max-width: 420px; } }
+.curve figcaption { font-size: 15px; font-weight: 600; color: var(--ink); margin: 0 0 4px 8px; }
+.curve svg { width: 100%; height: auto; display: block; overflow: visible; }
+.curve text { font-family: inherit; }
+.curve .tk { fill: var(--muted); font-size: 11px; }
+.curve .tv { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.curve .gain { fill: var(--accent); font-size: 14px; font-weight: 700; }
+.curve .gl { stroke: var(--line); stroke-width: 1; }
+.curve .dash { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.curve .shade { fill: var(--accent); opacity: 0.16; }
+.curve .ln { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.curve .pt { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.curve .pt0 { fill: var(--neutral-bar); stroke: var(--muted); stroke-width: 1.5; }
+.curve .br { stroke: var(--accent); stroke-width: 1.5; }
+.legend .sw.ln { height: 3px; vertical-align: 3px; background: var(--accent); }
+.legend .sw.shade { opacity: 0.25; }
+.legend .sw.dash { height: 0; background: none; border-top: 2px dashed var(--muted); vertical-align: 3px; border-radius: 0; }
