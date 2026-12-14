@@ -6,7 +6,7 @@ Give Synthesizer the 3D models of your parts. It drops them into realistic piles
 
 The easiest way to use it is to ask an AI assistant. Synthesizer is an MCP server, so Claude Desktop, Claude Code or any MCP client can look at your parts, set up the scene, show you labelled previews and generate the dataset once you approve.
 
-**[Project page](https://vai-bhav-m.github.io/vision-synthesizer/)** · [User guide](docs/guide.md) · [MCP server](docs/mcp.md) · [T-LESS study](experiments/tless/README.md) · [Roadmap](ROADMAP.md)
+**[Project page](https://vai-bhav-m.github.io/vision-synthesizer/)** · [User guide](docs/guide.md) · [MCP server](docs/mcp.md) · [Results](experiments/README.md) · [Roadmap](ROADMAP.md)
 
 ![The same bin from a fixed camera and a wrist camera, each as a render and with its labels](docs/images/hero.jpg)
 
@@ -17,7 +17,7 @@ The easiest way to use it is to ask an AI assistant. Synthesizer is an MCP serve
 - **Labelled images, ready to train on.** COCO (boxes and instance masks), YOLO, BOP (6D pose), semantic masks, depth, camera and object poses. Labels come straight from the renderer, so they are pixel-exact.
 - **Made for picking.** Physics-settled piles in bins or on tables, with the clutter, occlusion and distractors a robot actually sees. Fixed and wrist cameras, matched to your real camera's resolution and intrinsics.
 - **Convenient.** Describe what you need in plain words to an AI assistant, or write a short YAML spec yourself. You see a labelled preview and a time estimate before anything long starts.
-- **Shown to work.** On a real industrial benchmark, detectors trained on Synthesizer data beat ones trained on real images, on every model family we tried ([results below](#does-the-data-work-on-real-images)).
+- **Shown to work.** On a real industrial benchmark, detectors trained on Synthesizer data beat ones trained on real images, on every model family we tried ([results](experiments/README.md)).
 
 ![RGB, instance mask, semantic mask and depth for the fixed camera view](docs/images/modalities.jpg)
 
@@ -67,56 +67,15 @@ synth generate bin_picking.yaml      # the full dataset, in datasets/bin_picking
 
 A spec is a short YAML file: your parts and how many of each, the bin or table, the cameras and what to randomize. The [user guide](docs/guide.md) has the full reference.
 
-## Does the data work on real images?
+## Shown to work on real images
 
-We tested it on [T-LESS](https://bop.felk.cvut.cz/datasets/), an industrial benchmark of 30 texture-less, look-alike parts. Three detectors were trained with and without Synthesizer data, then scored on 6,552 real images from 13 scenes none of them saw in training (COCO box AP, %):
+We tested Synthesizer on [T-LESS](https://bop.felk.cvut.cz/datasets/), a real industrial benchmark of 30 look-alike parts. Three detectors were trained with and without Synthesizer data and scored on 6,552 real images they never saw:
 
-| Training data | YOLO11s-seg | Mask R-CNN ResNet-50 | Mask R-CNN DINOv2 ViT-S |
-|---|---|---|---|
-| 200 real images (no synthetic data) | 15.2 | 31.0 | 23.5 |
-| **Synthesizer**, 10k images | **46.7** | **58.7** | **37.0** |
-| **Synthesizer + 200 real** | **43.8** | **67.3** | **50.5** |
-| *Reference:* BlenderProc, 10k images | 38.3 | 66.3 | 47.4 |
-| *Reference:* BlenderProc + 200 real | 49.0 | 73.6 | 58.9 |
+- **+27 to 36 points of box AP** when Synthesizer images are added to 200 real ones, on a one-stage CNN, a two-stage CNN and a vision transformer.
+- **1,000 Synthesizer images**, about 20 minutes of rendering, already beat 200 hand-labelled real images.
+- **About 1.2 seconds per labelled image** on one desktop GPU: 10,000 images in under 4 hours.
 
-- **Synthetic data beats real data here.** 10,000 Synthesizer images beat 200 real ones by 14 to 32 points on every detector, with no real images at all. On top of 200 real images they add 27 to 36 points.
-- **The gain holds across model families:** a one-stage CNN, a two-stage CNN and a vision transformer. So it comes from the data, not from one model's quirks.
-- **BlenderProc**, the standard research renderer, is shown as a reference. Its T-LESS images were made by the BOP benchmark organisers specifically for these 30 parts. Synthesizer is ahead with YOLO and 6 to 10 points behind with both Mask R-CNN models. Closing that gap is on the [roadmap](ROADMAP.md).
-
-Each Synthesizer run used 10,000 images from one short spec, with no tuning on the test scenes. Means of 3 training seeds; seed-to-seed spread is 0.3 to 2.6 points. Method, every arm and what did not help: [T-LESS study](experiments/tless/README.md).
-
-## How much data do you need?
-
-Box AP on the same real test images, means of 3 training seeds:
-
-| Training data | YOLO11s-seg | Mask R-CNN R50 | Mask R-CNN ViT-S |
-|---|---|---|---|
-| 50 real | 13.1 | 25.6 | 15.2 |
-| 200 real | 15.2 | 31.0 | 23.5 |
-| 1k Synthesizer | 30.8 | 46.2 | 25.6 |
-| 3k Synthesizer | 38.5 | 54.8 | 33.1 |
-| 10k Synthesizer | 46.7 | 58.7 | 37.0 |
-| 10k Synthesizer + 50 real | 40.8 | 66.5 | 46.9 |
-| 10k Synthesizer + 200 real | 43.8 | 67.3 | 50.5 |
-
-- **Start small.** 1,000 Synthesizer images, about 20 minutes of rendering, already beat 200 hand-labelled real images on every detector.
-- **More keeps helping.** Going from 3k to 10k images still adds 4 to 8 points, so larger sets are worth trying.
-- **A few real images go a long way.** With Mask R-CNN, 50 real images on top of synthetic data give most of the gain of 200.
-
-## How long does it take?
-
-On one desktop GPU, Synthesizer makes about **one image every 1.2 seconds**, including physics, rendering and labels, so 10,000 images take **under 4 hours**. Before the first image, it prepares each part's collision shapes once: 21 minutes for the 30 T-LESS parts. Without a GPU, expect about 7 seconds per image.
-
-| | |
-|---|---|
-| GPU | NVIDIA RTX PRO 4000 Blackwell, 24 GB |
-| CPU | Intel Core i7-13700, 16 cores; 32 GB RAM |
-| Software | Ubuntu 22.04, Blender 5.0.1 (`bpy`), Cycles with OptiX |
-| Per image | 720 × 540 pixels, 64 samples + denoising, about 11 parts and 3 to 10 distractors, 5 camera views per physics scene |
-| Time | 1.2 s per image on the GPU, 7.2 s on the CPU alone; 21 min once to prepare 30 parts |
-| Output | 7.7 GB per 10,000 images, with depth and masks |
-
-Rendering runs on the GPU when there is one and falls back to the CPU. `synth estimate` predicts the time for your own spec on your own machine before you start.
+Tables, data needs, timing, hardware and limitations: **[results](experiments/README.md)**.
 
 ## More features
 
@@ -128,16 +87,6 @@ Rendering runs on the GPU when there is one and falls back to the CPU. `synth es
 - **Scales.** NVIDIA, AMD, Intel or Apple GPUs, CPU fallback. Runs resume after a stop and can be split across machines.
 
 ![Dense piles on textured tables, rendered and labelled](docs/images/labels.jpg)
-
-## Limitations
-
-- **Tested on one benchmark so far.** T-LESS has matte, texture-less plastic parts. Shiny metal, transparent and very thin parts are untested.
-- **Behind BlenderProc on Mask R-CNN.** On T-LESS, BlenderProc's purpose-made images still score 6 to 10 points higher with both Mask R-CNN models.
-- **Rigid parts only.** No cables, bags, cloth or other deformable objects.
-- **You need a 3D mesh of each part** as STL, OBJ, PLY or glTF. STEP and IGES import is planned. Photo-to-3D needs your own GPU server, and its upstream model asks for 32 GB of VRAM or more.
-- **Simple camera model.** A pinhole camera with your intrinsics and pixel noise. No lens distortion or motion blur yet, so compare against undistorted images.
-- **How you mix in real images matters.** With YOLO, real images mixed in at about 20% of training samples (50 or 200 of them) scored lower than synthetic images alone. Both Mask R-CNN models gained.
-- **Tested on Linux with an NVIDIA GPU.** Blender supports AMD, Intel and Apple GPUs and the CPU, and Synthesizer uses them, but we have not benchmarked them.
 
 ## Upcoming
 
@@ -157,7 +106,8 @@ The full list is in the [roadmap](ROADMAP.md).
 - [MCP server](docs/mcp.md): setup for Claude Desktop, Claude Code and other clients; tools; safety model
 - [BOP output](docs/bop.md): 6D-pose datasets in BOP format
 - [Image-to-3D API](docs/image-to-3d-api.md): the contract your SAM 3D server implements
-- [T-LESS study](experiments/tless/README.md): does Synthesizer data improve detection on real images?
+- [Results](experiments/README.md): accuracy on real images, data needs, generation time, limitations
+- [T-LESS study](experiments/tless/README.md): the full method, every training run and what did not help
 - [Prior art](docs/prior-art.md): related open-source projects and what we learned from them
 
 ## Credits and licence
