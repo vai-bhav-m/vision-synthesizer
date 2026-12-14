@@ -34,27 +34,29 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 <main>
   <div class="wrap hero">
     <h1>Labelled training data for robot picking.</h1>
-    <p class="lead">Give Synthesizer your part models. It piles them in a bin or on a table, renders what your robot's <strong>fixed camera</strong> and <strong>wrist camera</strong> would see, and labels every image for you: boxes, masks, depth and 6D poses. Just ask your AI assistant for the dataset you need.</p>
+    <p class="lead">Give Synthesizer your part models. It renders realistic piles from your robot's <strong>fixed</strong> and <strong>wrist</strong> cameras and labels every image for you. Just ask your AI assistant.</p>
     <div class="cta">
       <a class="btn primary" href="#start">Get started</a>
       <a class="btn" href="#assistant">See how it works with Claude</a>
       <a class="btn" href="https://github.com/vai-bhav-m/vision-synthesizer">View on GitHub</a>
     </div>
-    <figure>
-      <img src="images/hero.jpg" width="1280" height="1028" alt="The same bin of parts from a fixed overhead camera and from a wrist camera, each shown as a render and with coloured masks, boxes and class names">
-      <figcaption>One pile, two cameras, labelled automatically. Every part gets a mask, a box and a class; the cube, sphere and capsule are distractors and get no label.</figcaption>
-    </figure>
+    <div class="tiles t2">
+      <figure><img src="images/tiles/fixed_render.jpg" width="640" height="480" alt="Bin of parts seen from a fixed overhead camera" loading="lazy"><figcaption>Fixed camera</figcaption></figure>
+      <figure><img src="images/tiles/fixed_labels.jpg" width="640" height="480" alt="The same view with coloured masks, boxes and class names" loading="lazy"><figcaption>Fixed camera, labelled</figcaption></figure>
+      <figure><img src="images/tiles/wrist_render.jpg" width="640" height="480" alt="The same bin seen from a wrist camera at an angle" loading="lazy"><figcaption>Wrist camera</figcaption></figure>
+      <figure><img src="images/tiles/wrist_labels.jpg" width="640" height="480" alt="The wrist view with coloured masks, boxes and class names" loading="lazy"><figcaption>Wrist camera, labelled</figcaption></figure>
+    </div>
   </div>
 
   <section id="what">
     <div class="wrap">
       <h2>What you get</h2>
-      <p class="sub">Training data for the vision step of a pick-and-place cell, without photographing or hand-labelling a single image.</p>
+      <p class="sub">Training data for a pick-and-place cell, with no photos to take and nothing to label by hand.</p>
       <div class="pillars">
-        <div class="feat"><h3>Labelled automatically</h3><p>COCO boxes and masks, YOLO, BOP 6D poses, depth and semantic masks, pixel-exact because they come from the renderer.</p></div>
-        <div class="feat"><h3>Fixed and wrist cameras</h3><p>A camera over the workspace, a camera on the robot that sees the pile from changing angles, or both. Matched to your real camera's intrinsics.</p></div>
-        <div class="feat"><h3>Ask, preview, approve</h3><p>Describe the dataset to Claude or any MCP client. You see labelled previews and a time estimate before anything long runs.</p></div>
-        <div class="feat"><h3>Shown on real images</h3><p>On a real industrial benchmark, detectors trained on Synthesizer data beat ones trained on real images, on every model family we tried. <a href="experiments/">Results</a></p></div>
+        <div class="feat"><h3>Labelled automatically</h3><p>Boxes, masks, depth and 6D poses, pixel-exact.</p></div>
+        <div class="feat"><h3>Fixed and wrist cameras</h3><p>Matched to your real camera's intrinsics.</p></div>
+        <div class="feat"><h3>Ask, preview, approve</h3><p>Talk to your AI assistant; see previews before anything long runs.</p></div>
+        <div class="feat"><h3>Shown on real images</h3><p>Beats real training data on every model we tried. <a href="experiments/">Results</a></p></div>
       </div>
     </div>
   </section>
@@ -63,23 +65,23 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
     <div class="wrap split">
       <div>
         <h2>Ask your AI assistant</h2>
-        <p class="sub">Synthesizer runs as an MCP server, so Claude Desktop, Claude Code or any MCP client can drive it. Drop your meshes in the workspace folder and say what you need.</p>
+        <p class="sub">Synthesizer is an MCP server, so Claude or any MCP client can drive it.</p>
         <ol class="flow">
-          <li>The assistant checks each mesh's size, units and orientation, and asks you if anything is unclear.</li>
-          <li>It writes the spec: parts, bin or table, clutter, fixed and wrist cameras.</li>
-          <li>It renders labelled previews, shows them to you, and estimates the full run time.</li>
-          <li>Once you approve, it generates the dataset in the background and summarises it.</li>
+          <li>It checks your meshes.</li>
+          <li>It writes the scene spec.</li>
+          <li>It shows you labelled previews and a time estimate.</li>
+          <li>It generates the dataset once you approve.</li>
         </ol>
 <pre><code>claude mcp add synthesizer -- $(which python) \
   -m synthesizer.cli mcp --workspace ~/synth-workspace</code></pre>
-        <p class="note">The server only writes inside the workspace folder, and refuses a full run unless that exact spec was previewed first and the assistant passes on your approval. <a href="https://github.com/vai-bhav-m/vision-synthesizer/blob/main/docs/mcp.md">MCP setup and safety model</a></p>
+        <p class="note">Writes only inside the workspace, and only runs a spec you have previewed and approved. <a href="https://github.com/vai-bhav-m/vision-synthesizer/blob/main/docs/mcp.md">Setup and safety</a></p>
       </div>
       <div class="chat" role="figure" aria-label="Example conversation with an AI assistant using Synthesizer">
         <div class="msg user"><span class="who">You</span>Here's my bracket STL. Make 2000 bin-picking images with an overhead camera and a wrist camera, about ten brackets per bin.</div>
-        <div class="msg ai"><span class="who">Assistant</span>The mesh is 62 mm long, in millimetres, Z up. I set up a 40 × 30 cm bin with 6 to 12 brackets and a few distractors, plus an overhead and a wrist camera. Here is a labelled preview:<img src="images/hero.jpg" width="1280" height="1028" alt="Labelled preview of the bin from both cameras"><span class="tool">render_preview · estimate: about 1 h 10 min for 2000 images</span><br>Does this look right?</div>
+        <div class="msg ai"><span class="who">Assistant</span>The mesh is 62 mm long, Z up. I set up a bin with 6 to 12 brackets and a few distractors, plus both cameras. Here is a preview:<img src="images/tiles/fixed_labels.jpg" width="640" height="480" alt="Labelled preview of the bin"><span class="tool">render_preview · about 1 h 10 min for 2000 images</span><br>Does this look right?</div>
         <div class="msg user"><span class="who">You</span>Looks good, go ahead.</div>
         <div class="msg ai"><span class="who">Assistant</span>Started. I'll tell you when it's done.<br><span class="tool">start_generation · job_status · dataset_summary</span></div>
-        <p class="note" style="margin:0">An example conversation, shortened. Tool calls are shown in grey.</p>
+        <p class="note" style="margin:0">An example conversation, shortened.</p>
       </div>
     </div>
   </section>
@@ -87,26 +89,30 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
   <section id="labels">
     <div class="wrap">
       <h2>Every label a picking pipeline needs</h2>
-      <p class="sub">Each image comes with instance masks, boxes and classes, semantic masks, metric depth, camera poses and 6D object poses, written as COCO, YOLO or BOP.</p>
-      <figure>
-        <img src="images/modalities.jpg" width="1280" height="240" alt="One bin scene shown as RGB, instance mask, semantic mask and depth">
-        <figcaption>One frame, four outputs: RGB, instance mask, semantic mask, depth.</figcaption>
-      </figure>
-      <figure style="margin-top:20px">
-        <img src="images/labels.jpg" width="1280" height="960" alt="Two dense piles of parts on textured tables, raw render on the left and labelled with instance masks and boxes on the right">
-        <figcaption>Dense piles on textured tables: render (left) and labels (right).</figcaption>
-      </figure>
+      <p class="sub">Written as COCO, YOLO or BOP, with camera and object poses.</p>
+      <div class="tiles t4">
+        <figure><img src="images/tiles/mod_rgb.jpg" width="320" height="240" alt="RGB render of a bin" loading="lazy"><figcaption>RGB</figcaption></figure>
+        <figure><img src="images/tiles/mod_instance.jpg" width="320" height="240" alt="Instance mask" loading="lazy"><figcaption>Instance mask</figcaption></figure>
+        <figure><img src="images/tiles/mod_semantic.jpg" width="320" height="240" alt="Semantic mask" loading="lazy"><figcaption>Semantic mask</figcaption></figure>
+        <figure><img src="images/tiles/mod_depth.jpg" width="320" height="240" alt="Depth map" loading="lazy"><figcaption>Depth</figcaption></figure>
+      </div>
+      <div class="tiles t2" style="margin-top:28px">
+        <figure><img src="images/tiles/pile0_render.jpg" width="640" height="480" alt="Dense pile of T-LESS parts on an asphalt texture" loading="lazy"><figcaption>Dense pile</figcaption></figure>
+        <figure><img src="images/tiles/pile0_labels.jpg" width="640" height="480" alt="The same pile with instance masks and boxes" loading="lazy"><figcaption>Labelled</figcaption></figure>
+        <figure><img src="images/tiles/pile1_render.jpg" width="640" height="480" alt="Parts on a stone-textured table" loading="lazy"><figcaption>On a textured table</figcaption></figure>
+        <figure><img src="images/tiles/pile1_labels.jpg" width="640" height="480" alt="The same table scene with instance masks and boxes" loading="lazy"><figcaption>Labelled</figcaption></figure>
+      </div>
     </div>
   </section>
 
   <section id="results">
     <div class="wrap">
       <h2>Better detectors than real data alone</h2>
-      <p class="sub">We tested it on T-LESS, a real industrial benchmark of 30 look-alike parts: three detectors, trained with and without Synthesizer data, scored on 6,552 real images they never saw.</p>
+      <p class="sub">Tested on T-LESS, a real industrial benchmark, with three detectors.</p>
       <div class="stats">
-        <div class="stat"><div class="num">+27 to 36</div><p>points of box AP when Synthesizer images are added to 200 real ones, on every detector</p></div>
-        <div class="stat"><div class="num">1,000</div><p>Synthesizer images, about 20 minutes of rendering, already beat 200 hand-labelled real images</p></div>
-        <div class="stat"><div class="num">1.2 s</div><p>per labelled image on one desktop GPU: 10,000 images in under 4 hours</p></div>
+        <div class="stat"><div class="num">+27 to 36</div><p>AP points over 200 real images</p></div>
+        <div class="stat"><div class="num">1,000</div><p>images already beat 200 real ones</p></div>
+        <div class="stat"><div class="num">1.2 s</div><p>per labelled image on one GPU</p></div>
       </div>
       <a class="btn" href="experiments/">See the full results</a>
     </div>
@@ -115,12 +121,12 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
   <section id="how">
     <div class="wrap">
       <h2>How it works</h2>
-      <p class="sub">One YAML spec describes a whole dataset. Every scene is sampled from it, so a few lines produce thousands of different images.</p>
+      <p class="sub">One short YAML spec describes a whole dataset.</p>
       <div class="steps">
-        <div class="step"><h3>Describe</h3><p>Your parts (STL, OBJ, PLY, glTF), how many of each, the table or bin, the cameras and what to randomize.</p></div>
-        <div class="step"><h3>Simulate</h3><p>MuJoCo drops the parts into a settled pile. Concave parts get a convex decomposition so they nest and tangle like real ones.</p></div>
-        <div class="step"><h3>Render</h3><p>Blender Cycles path-traces each view on your GPU, with textures, HDRI lighting and sensor noise.</p></div>
-        <div class="step"><h3>Label</h3><p>Exact masks, boxes, depth and poses come straight from the renderer, written as COCO, YOLO or BOP.</p></div>
+        <div class="step"><h3>Describe</h3><p>Parts, bin or table, cameras.</p></div>
+        <div class="step"><h3>Simulate</h3><p>Physics settles a realistic pile.</p></div>
+        <div class="step"><h3>Render</h3><p>Path-traced on your GPU.</p></div>
+        <div class="step"><h3>Label</h3><p>Exact labels from the renderer.</p></div>
       </div>
     </div>
   </section>
@@ -129,7 +135,7 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
     <div class="wrap split">
       <div>
         <h2>Prefer files? One short spec</h2>
-        <p class="sub">Everything the assistant does, you can also do with a YAML spec and the command line. This one puts your own parts in dense piles on random textured tables, lit by random HDRIs, seen by a wrist camera with your real intrinsics. It is close to the spec behind our <a href="experiments/">benchmark results</a>.</p>
+        <p class="sub">Everything the assistant does also works from the command line.</p>
 <pre><code>name: brackets
 num_frames: 10000
 objects:
@@ -156,7 +162,7 @@ output:
       </div>
       <div>
         <h2>Then run it</h2>
-        <p class="sub">Preview a few labelled frames, then generate the full set. Runs resume if stopped.</p>
+        <p class="sub">Preview, then generate. Runs resume if stopped.</p>
 <pre><code>synth preview brackets.yaml     <span class="c"># labelled preview + time estimate</span>
 synth generate brackets.yaml    <span class="c"># the full dataset</span>
 
@@ -174,17 +180,23 @@ datasets/brackets/
   <section id="features">
     <div class="wrap">
       <h2>More features</h2>
-      <p class="sub">Variety is what makes synthetic data transfer to real images. One spec gives you thousands of different scenes.</p>
-      <figure style="margin-bottom:24px">
-        <img src="images/randomization.jpg" width="1600" height="600" alt="Eight generated scenes with industrial parts on wood, stone, tile and plain tables under varied lighting">
-        <figcaption>Eight scenes from one spec: textured tables, HDRI lighting, dense piles, colour and material randomization.</figcaption>
-      </figure>
+      <p class="sub">Variety is what makes synthetic data work on real images.</p>
+      <div class="tiles t4" style="margin-bottom:28px">
+        <figure><img src="images/tiles/rand0.jpg" width="480" height="360" alt="Generated scene 1: parts on a randomized table under random lighting" loading="lazy"></figure>
+        <figure><img src="images/tiles/rand1.jpg" width="480" height="360" alt="Generated scene 2: parts on a randomized table under random lighting" loading="lazy"></figure>
+        <figure><img src="images/tiles/rand2.jpg" width="480" height="360" alt="Generated scene 3: parts on a randomized table under random lighting" loading="lazy"></figure>
+        <figure><img src="images/tiles/rand3.jpg" width="480" height="360" alt="Generated scene 4: parts on a randomized table under random lighting" loading="lazy"></figure>
+        <figure><img src="images/tiles/rand4.jpg" width="480" height="360" alt="Generated scene 5: parts on a randomized table under random lighting" loading="lazy"></figure>
+        <figure><img src="images/tiles/rand5.jpg" width="480" height="360" alt="Generated scene 6: parts on a randomized table under random lighting" loading="lazy"></figure>
+        <figure><img src="images/tiles/rand6.jpg" width="480" height="360" alt="Generated scene 7: parts on a randomized table under random lighting" loading="lazy"></figure>
+        <figure><img src="images/tiles/rand7.jpg" width="480" height="360" alt="Generated scene 8: parts on a randomized table under random lighting" loading="lazy"></figure>
+      </div>
       <div class="features">
-        <div class="feat"><h3>Physical piles</h3><p>Parts fall into bins or onto tables and settle the way real ones do, including hollow and concave parts.</p></div>
-        <div class="feat"><h3>Domain randomization</h3><p>Clutter density, distractors, colours and materials, table textures, HDRI lighting and sensor noise, per scene or per view.</p></div>
-        <div class="feat"><h3>Photo to 3D</h3><p>Turn a photo of a part into a mesh with SAM 3D on your own GPU server.</p></div>
-        <div class="feat"><h3>Free starter assets</h3><p>One command fetches CC0 table textures and HDRIs from Poly Haven.</p></div>
-        <div class="feat"><h3>Scales out</h3><p>NVIDIA, AMD, Intel or Apple GPUs, CPU fallback. Runs resume after a stop and split across machines.</p></div>
+        <div class="feat"><h3>Physical piles</h3><p>Hollow and concave parts nest and tangle.</p></div>
+        <div class="feat"><h3>Domain randomization</h3><p>Clutter, materials, textures, lighting, noise.</p></div>
+        <div class="feat"><h3>Photo to 3D</h3><p>No mesh? Start from a photo with SAM 3D.</p></div>
+        <div class="feat"><h3>Free starter assets</h3><p>CC0 textures and HDRIs in one command.</p></div>
+        <div class="feat"><h3>Scales out</h3><p>Any GPU or CPU; resumable, splits across machines.</p></div>
       </div>
     </div>
   </section>
@@ -193,7 +205,7 @@ datasets/brackets/
     <div class="wrap">
       <div>
         <h2>Get started</h2>
-        <p class="sub">Python 3.10 or newer, plus Blender as a program or as the <code>bpy</code> package.</p>
+        <p class="sub">Python 3.10+ and Blender (the program or the <code>bpy</code> package).</p>
 <pre><code>git clone https://github.com/vai-bhav-m/vision-synthesizer.git
 cd vision-synthesizer
 pip install -e ".[decompose]"
@@ -211,15 +223,14 @@ synth generate bin_picking.yaml</code></pre>
   <section id="upcoming">
     <div class="wrap">
       <h2>Upcoming</h2>
-      <p class="sub">What we are working on next. The full list is in the <a href="https://github.com/vai-bhav-m/vision-synthesizer/blob/main/ROADMAP.md">roadmap</a>.</p>
+      <p class="sub">What we are working on next.</p>
       <ul class="plain">
-        <li><strong>Built-in assistant</strong> <span class="tag">in testing</span>: <code>synth chat</code> and a browser UI, with Claude, OpenAI or a local model.</li>
-        <li><strong>More simulators:</strong> Isaac Sim / Replicator and Unreal backends that render the same layouts.</li>
-        <li><strong>CAD import:</strong> STEP and IGES directly, with photo textures on CAD parts.</li>
-        <li><strong>More labels:</strong> amodal masks, occlusion order for bin picking, grasp labels, keypoints.</li>
-        <li><strong>Defects:</strong> procedural scratches and dents for anomaly detection.</li>
-        <li><strong>Remote MCP:</strong> an HTTP transport for web-based assistants.</li>
-        <li><strong>Customer-part validation:</strong> the T-LESS protocol repeated on a real customer part.</li>
+        <li><strong>Built-in assistant</strong> <span class="tag">in testing</span>: chat in the terminal or browser.</li>
+        <li><strong>More simulators:</strong> Isaac Sim and Unreal.</li>
+        <li><strong>CAD import:</strong> STEP and IGES files.</li>
+        <li><strong>More labels:</strong> amodal masks, occlusion order, grasps, keypoints.</li>
+        <li><strong>Defects:</strong> scratches and dents for anomaly detection.</li>
+        <li><strong>Remote MCP</strong> for web-based assistants.</li>
       </ul>
     </div>
   </section>

@@ -80,6 +80,40 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
     <div class="wrap">
       <h2>How much data do you need?</h2>
       <p class="sub">Even 1,000 Synthesizer images, about 20 minutes of rendering, beat 200 hand-labelled real images on all three detectors. Accuracy keeps rising up to 10,000 images. If you have a few real images, add them: with Mask R-CNN, 50 real images on top of synthetic data give most of the gain of 200.</p>
+      <div class="legend"><span><i class="sw"></i>Real images only</span><span><i class="sw syn"></i>Synthesizer only</span><span><i class="sw mix"></i>Synthesizer + real</span></div>
+      <div class="chart" role="figure" aria-label="Box AP on real T-LESS test images by amount of real and synthetic training data, for three detectors">
+        <div class="group">
+          <h3>YOLO11s-seg</h3>
+          <div class="row" title="YOLO11s-seg, 50 real: 13.1 box AP"><span class="lab">50 real</span><div class="track"><div class="bar " style="width:17.2%"></div></div><span class="val">13.1</span></div>
+          <div class="row" title="YOLO11s-seg, 200 real: 15.2 box AP"><span class="lab">200 real</span><div class="track"><div class="bar " style="width:20.0%"></div></div><span class="val">15.2</span></div>
+          <div class="row" title="YOLO11s-seg, 1k Synthesizer: 30.8 box AP"><span class="lab">1k Synthesizer</span><div class="track"><div class="bar syn" style="width:40.5%"></div></div><span class="val">30.8</span></div>
+          <div class="row" title="YOLO11s-seg, 3k Synthesizer: 38.5 box AP"><span class="lab">3k Synthesizer</span><div class="track"><div class="bar syn" style="width:50.7%"></div></div><span class="val">38.5</span></div>
+          <div class="row" title="YOLO11s-seg, 10k Synthesizer: 46.7 box AP"><span class="lab">10k Synthesizer</span><div class="track"><div class="bar syn" style="width:61.4%"></div></div><span class="val">46.7</span></div>
+          <div class="row" title="YOLO11s-seg, 10k Synthesizer + 50 real: 40.8 box AP"><span class="lab">10k Synthesizer + 50 real</span><div class="track"><div class="bar mix" style="width:53.7%"></div></div><span class="val">40.8</span></div>
+          <div class="row" title="YOLO11s-seg, 10k Synthesizer + 200 real: 43.8 box AP"><span class="lab">10k Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:57.6%"></div></div><span class="val">43.8</span></div>
+        </div>
+        <div class="group">
+          <h3>Mask R-CNN, ResNet-50</h3>
+          <div class="row" title="Mask R-CNN, ResNet-50, 50 real: 25.6 box AP"><span class="lab">50 real</span><div class="track"><div class="bar " style="width:33.7%"></div></div><span class="val">25.6</span></div>
+          <div class="row" title="Mask R-CNN, ResNet-50, 200 real: 31.0 box AP"><span class="lab">200 real</span><div class="track"><div class="bar " style="width:40.8%"></div></div><span class="val">31.0</span></div>
+          <div class="row" title="Mask R-CNN, ResNet-50, 1k Synthesizer: 46.2 box AP"><span class="lab">1k Synthesizer</span><div class="track"><div class="bar syn" style="width:60.8%"></div></div><span class="val">46.2</span></div>
+          <div class="row" title="Mask R-CNN, ResNet-50, 3k Synthesizer: 54.8 box AP"><span class="lab">3k Synthesizer</span><div class="track"><div class="bar syn" style="width:72.1%"></div></div><span class="val">54.8</span></div>
+          <div class="row" title="Mask R-CNN, ResNet-50, 10k Synthesizer: 58.7 box AP"><span class="lab">10k Synthesizer</span><div class="track"><div class="bar syn" style="width:77.2%"></div></div><span class="val">58.7</span></div>
+          <div class="row" title="Mask R-CNN, ResNet-50, 10k Synthesizer + 50 real: 66.5 box AP"><span class="lab">10k Synthesizer + 50 real</span><div class="track"><div class="bar mix" style="width:87.5%"></div></div><span class="val">66.5</span></div>
+          <div class="row" title="Mask R-CNN, ResNet-50, 10k Synthesizer + 200 real: 67.3 box AP"><span class="lab">10k Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:88.6%"></div></div><span class="val">67.3</span></div>
+        </div>
+        <div class="group">
+          <h3>Mask R-CNN, DINOv2 ViT-S</h3>
+          <div class="row" title="Mask R-CNN, DINOv2 ViT-S, 50 real: 15.2 box AP"><span class="lab">50 real</span><div class="track"><div class="bar " style="width:20.0%"></div></div><span class="val">15.2</span></div>
+          <div class="row" title="Mask R-CNN, DINOv2 ViT-S, 200 real: 23.5 box AP"><span class="lab">200 real</span><div class="track"><div class="bar " style="width:30.9%"></div></div><span class="val">23.5</span></div>
+          <div class="row" title="Mask R-CNN, DINOv2 ViT-S, 1k Synthesizer: 25.6 box AP"><span class="lab">1k Synthesizer</span><div class="track"><div class="bar syn" style="width:33.7%"></div></div><span class="val">25.6</span></div>
+          <div class="row" title="Mask R-CNN, DINOv2 ViT-S, 3k Synthesizer: 33.1 box AP"><span class="lab">3k Synthesizer</span><div class="track"><div class="bar syn" style="width:43.6%"></div></div><span class="val">33.1</span></div>
+          <div class="row" title="Mask R-CNN, DINOv2 ViT-S, 10k Synthesizer: 37.0 box AP"><span class="lab">10k Synthesizer</span><div class="track"><div class="bar syn" style="width:48.7%"></div></div><span class="val">37.0</span></div>
+          <div class="row" title="Mask R-CNN, DINOv2 ViT-S, 10k Synthesizer + 50 real: 46.9 box AP"><span class="lab">10k Synthesizer + 50 real</span><div class="track"><div class="bar mix" style="width:61.7%"></div></div><span class="val">46.9</span></div>
+          <div class="row" title="Mask R-CNN, DINOv2 ViT-S, 10k Synthesizer + 200 real: 50.5 box AP"><span class="lab">10k Synthesizer + 200 real</span><div class="track"><div class="bar mix" style="width:66.4%"></div></div><span class="val">50.5</span></div>
+        </div>
+      </div>
+      <details class="tableview"><summary>Show as a table</summary>
       <div class="tablewrap">
       <table class="grid">
         <thead><tr><th>Training data</th><th>YOLO11s-seg</th><th>Mask R-CNN R50</th><th>Mask R-CNN ViT-S</th></tr></thead>
@@ -94,6 +128,8 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
         </tbody>
       </table>
       </div>
+      </details>
+
       <p class="note">COCO box AP (%) on the same 6,552 held-out real T-LESS images, means of 3 training seeds. YOLO scores lower when real images are mixed in; see <a href="#limits">Limitations</a>.</p>
     </div>
   </section>

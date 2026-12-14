@@ -126,3 +126,16 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--m
 .stat .num { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; color: var(--accent); line-height: 1.2; }
 .stat p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
 .crumb { font-size: 14px; color: var(--muted); margin: 0 0 12px; }
+.tiles { display: grid; gap: 14px; }
+.tiles.t2 { grid-template-columns: repeat(2, 1fr); }
+.tiles.t4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 640px) { .tiles.t4 { grid-template-columns: repeat(2, 1fr); } .tiles { gap: 10px; } }
+.tiles img { width: 100%; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 6px 18px rgba(0,0,0,.08); }
+.tiles figcaption { margin-top: 6px; font-size: 13px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; color: var(--muted); margin: 0 0 12px; }
+.legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--neutral-bar); margin-right: 6px; vertical-align: -1px; }
+.legend .sw.syn { background: var(--accent); } .legend .sw.mix { background: var(--accent-2); }
+.row .lab { line-height: 1.25; }
+details.tableview { margin-top: 14px; font-size: 14px; }
+details.tableview summary { cursor: pointer; color: var(--accent); margin-bottom: 10px; }
+.tiles.t2 { max-width: 900px; }
