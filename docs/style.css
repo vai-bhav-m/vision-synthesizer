@@ -2,6 +2,7 @@
   --bg: #fbfbfa; --surface: #ffffff; --ink: #1a1c1e; --muted: #5d636b; --line: #e3e5e8;
   --accent: #2f6fdb; --accent-2: #173f86; --neutral-bar: #b6bcc4; --code-bg: #f2f3f5;
   --radius: 10px; --max: 1080px;
+  --gutter: clamp(16px, 5vw, 32px); /* page side margin: grows with screen width */
 }
 :root { color-scheme: light; }
 @media (prefers-color-scheme: dark) {
@@ -16,7 +17,7 @@
     --accent: #6c9cf0; --accent-2: #a9c5f7; --neutral-bar: #4b525b; --code-bg: #1e2226;
   color-scheme: dark;
 }
-.theme-btn { margin-left: 16px; width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; padding: 0; vertical-align: middle; }
+.theme-btn { margin-left: clamp(10px, 2.5vw, 16px); width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; padding: 0; vertical-align: middle; }
 .theme-btn:hover { color: var(--ink); }
 .theme-btn svg { width: 18px; height: 18px; }
 .theme-btn .moon { display: none; }
@@ -35,21 +36,16 @@ body {
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 img { max-width: 100%; height: auto; display: block; border-radius: var(--radius); }
-.wrap { max-width: var(--max); margin: 0 auto; padding: 0 16px; }
+.wrap { max-width: var(--max); margin: 0 auto; padding-inline: var(--gutter); }
 header.top { border-bottom: 1px solid var(--line); background: var(--surface); }
 header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
 .brand { font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
-nav a { color: var(--muted); margin-left: 20px; font-size: 15px; }
+nav a { color: var(--muted); margin-left: clamp(12px, 2.5vw, 20px); font-size: 15px; }
 nav a:first-child { margin-left: 0; }
 nav { display: flex; align-items: center; white-space: nowrap; }
-@media (max-width: 640px) {
-  nav .opt { display: none; }
-  nav a { margin-left: 14px; font-size: 14px; }
-  .theme-btn { margin-left: 12px; }
-}
-@media (max-width: 359px) { nav a[href*="github.com"] { display: none; } }
+@media (max-width: 640px) { nav .opt { display: none; } }
 
-.hero { padding: 56px 0 32px; }
+.hero { padding-block: clamp(32px, 8vw, 56px) 32px; } /* top/bottom only, so .wrap keeps its side margin */
 .hero h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 16px; max-width: 18ch; }
 .hero p.lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 62ch; margin: 0 0 28px; }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 36px; }
@@ -57,7 +53,7 @@ nav { display: flex; align-items: center; white-space: nowrap; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn:hover { text-decoration: none; filter: brightness(1.05); }
 
-section { padding: 48px 0; border-top: 1px solid var(--line); }
+section { padding-block: clamp(32px, 7vw, 48px); border-top: 1px solid var(--line); }
 section h2 { font-size: 28px; letter-spacing: -0.01em; margin: 0 0 8px; }
 section p.sub { color: var(--muted); margin: 0 0 28px; max-width: 68ch; }
 figure { margin: 0; }

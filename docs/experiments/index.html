@@ -35,7 +35,7 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
   <div class="wrap hero">
     <p class="crumb"><a href="../">Synthesizer</a> / Results</p>
     <h1>Does the data work on real images?</h1>
-    <p class="lead">We trained three detectors with and without Synthesizer data on T-LESS, an industrial benchmark of 30 texture-less parts that look alike, and scored them on 6,552 real images from 13 scenes none of them saw. Every number is COCO box AP (%), the mean of 3 training runs.</p>
+    <p class="lead">I trained three detectors with and without Synthesizer data on T-LESS, an industrial benchmark of 30 texture-less parts that look alike, and scored them on 6,552 real images from 13 scenes none of them saw. Every number is COCO box AP (%), the mean of 3 training runs.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/vai-bhav-m/vision-synthesizer/blob/main/experiments/tless/README.md">Full method: T-LESS study</a>
       <a class="btn" href="https://github.com/vai-bhav-m/vision-synthesizer/blob/main/experiments/tless/results.md">Every training run</a>
@@ -45,7 +45,7 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
   <section id="results">
     <div class="wrap">
       <h2>With and without Synthesizer data</h2>
-      <p class="sub">We trained three different detectors with and without Synthesizer data, then scored them on 6,552 real images from 13 T-LESS scenes they never saw. T-LESS has 30 texture-less industrial parts that look alike, which is hard for any detector. 10,000 Synthesizer images beat 200 real ones on every model, with no real images at all, and add 27 to 36 points on top of them. Because a one-stage CNN, a two-stage CNN and a vision transformer all improve, the gain comes from the data itself.</p>
+      <p class="sub">10,000 Synthesizer images beat 200 real ones on every model I tried, with no real images at all, and add 27 to 36 points on top of them. A one-stage CNN, a two-stage CNN and a vision transformer all improve, so the gain comes from the data, not the model.</p>
       <div class="chart" role="figure" aria-label="Box AP on real T-LESS test images for three detectors, with and without synthetic data">
         <div class="group">
           <h3>YOLO11s-seg</h3>
@@ -128,15 +128,15 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
   <section id="limits">
     <div class="wrap">
       <h2>Limitations</h2>
-      <p class="sub">What we have not shown yet, so you can judge whether it fits your parts.</p>
+      <p class="sub">What I haven't shown yet, so you can judge whether it fits your parts.</p>
       <ul class="plain">
-        <li><strong>Tested on one benchmark so far.</strong> T-LESS has matte, texture-less plastic parts. Shiny metal, transparent and very thin parts are untested.</li>
-        <li><strong>Behind BlenderProc on Mask R-CNN.</strong> On T-LESS, BlenderProc's purpose-made images still score 6 to 10 points higher with both Mask R-CNN models.</li>
-        <li><strong>Rigid parts only.</strong> No cables, bags, cloth or other deformable objects.</li>
-        <li><strong>You need a 3D mesh of each part</strong> as STL, OBJ, PLY or glTF. STEP and IGES import is planned. Photo-to-3D needs your own GPU server, and its upstream model asks for 32 GB of VRAM or more.</li>
-        <li><strong>Simple camera model.</strong> A pinhole camera with your intrinsics and pixel noise. No lens distortion or motion blur yet, so compare against undistorted images.</li>
-        <li><strong>How you mix in real images matters.</strong> With YOLO, real images mixed in at about 20% of training samples (50 or 200 of them) scored lower than synthetic images alone. Both Mask R-CNN models gained.</li>
-        <li><strong>Tested on Linux with an NVIDIA GPU.</strong> Blender supports AMD, Intel and Apple GPUs and the CPU, and Synthesizer uses them, but we have not benchmarked them.</li>
+        <li><strong>One benchmark so far.</strong> T-LESS is matte plastic. Shiny, transparent and very thin parts are untested.</li>
+        <li><strong>Behind BlenderProc on Mask R-CNN,</strong> by 6 to 10 points on T-LESS.</li>
+        <li><strong>Rigid parts only.</strong> No cables, bags or cloth.</li>
+        <li><strong>You need a 3D mesh of each part:</strong> STL, OBJ, PLY or glTF. STEP and IGES are planned. Photo-to-3D needs your own GPU server with 32 GB+ of VRAM.</li>
+        <li><strong>Pinhole camera only.</strong> No lens distortion or motion blur yet, so test on undistorted images.</li>
+        <li><strong>Mixing in real images can hurt YOLO.</strong> At about 20% real, YOLO scored lower than synthetic alone. Both Mask R-CNN models gained.</li>
+        <li><strong>Benchmarked on Linux with NVIDIA only.</strong> AMD, Intel and Apple GPUs and the CPU work through Blender, but I haven't timed them.</li>
       </ul>
     </div>
   </section>
